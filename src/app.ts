@@ -79,7 +79,15 @@ export function createApp(pool: Pool) {
 
   api.get('/incidents/:id', async (req, res) => {
     const result = await pool.query(
-      `SELECT ${incidentFields}, (
+      `SELECT ${incidentFields}, analysis_status AS "analysisStatus",
+       analysis_error AS "analysisError", analyzed_at AS "analyzedAt",
+       COALESCE((
+         SELECT json_agg(json_build_object(
+           'rank', rank, 'commitSha', commit_sha, 'score', score, 'message', message,
+           'author', author, 'committedAt', committed_at, 'htmlUrl', html_url, 'evidence', evidence
+         ) ORDER BY rank)
+         FROM suspects WHERE incident_id = incidents.id
+       ), '[]'::json) AS suspects, (
          SELECT json_build_object('id', id, 'message', message, 'stackTrace', stack_trace,
                                   'frames', frames, 'createdAt', created_at)
          FROM events WHERE project_id = $1 AND incident_id = $2
