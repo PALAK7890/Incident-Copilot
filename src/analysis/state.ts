@@ -1,10 +1,10 @@
 import type { Pool } from 'pg';
 
 export async function claimNextIncident(db: Pool) {
-  const result = await db.query<{ id: string }>(
+  const result = await db.query<{ id: string; first_seen: Date; analysis_status: 'running' }>(
     "UPDATE incidents SET analysis_status = 'running', analysis_error = NULL " +
     "WHERE id = (SELECT id FROM incidents WHERE analysis_status = 'pending' " +
-    'ORDER BY first_seen, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING id',
+    'ORDER BY first_seen, id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *',
   );
   return result.rows[0] ?? null;
 }
