@@ -40,3 +40,37 @@ test('21: sends versioned authenticated requests and normalizes commit details',
     author: 'Ada', committedAt: window.since, htmlUrl: 'https://github.com/owner/repo/commit/abc',
   });
 });
+
+function expectError(status: number, code: string, headers?: Record<string, string>) {
+  const client = new GitHubClient({
+    token: 'fake-token',
+    fetch: async () => new Response('sensitive error body', { status, headers }),
+  });
+  return assert.rejects(client.listCommits(repo, window),
+    (error) => error instanceof GitHubError && error.code === code && error.message === code);
+}
+
+test('22: maps unauthorized and missing responses to safe codes', async () => {
+  await expectError(401, 'unauthorized');
+  await expectError(404, 'not_found');
+});
+
+test('23: recognizes primary and secondary rate limits', async () => {
+  await expectError(403, 'rate_limited', { 'x-ratelimit-remaining': '0' });
+  await expectError(403, 'rate_limited', { 'retry-after': '3' });
+  await expectError(429, 'rate_limited');
+  await expectError(403, 'http_error');
+  await expectError(500, 'http_error');
+});
+
+test('24: validates repositories before calling fetch', async () => {
+  let called = false;
+  const client = new GitHubClient({
+    token: 'fake-token',
+    fetch: async () => { called = true; return Response.json([]); },
+  });
+  for (const name of ['owner/repo/commits', 'https://owner/repo', 'owner/..']) {
+    await assert.rejects(client.listCommits(name, window), { code: 'invalid_repo' });
+  }
+  assert.equal(called, false);
+});
