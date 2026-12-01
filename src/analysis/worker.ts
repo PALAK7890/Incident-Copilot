@@ -14,3 +14,22 @@ export async function runAnalysisOnce(deps: AnalysisDeps) {
   }
   return incident.id;
 }
+
+export function startWorker(deps: AnalysisDeps) {
+  const config = deps.config ?? analysisConfig();
+  if (config.pollMs === 0) return async () => {};
+
+  let active: Promise<void> | undefined;
+  const timer = setInterval(() => {
+    if (active) return;
+    active = runAnalysisOnce({ ...deps, config })
+      .then(() => {})
+      .catch(() => console.error('Incident analysis worker failed'))
+      .finally(() => { active = undefined; });
+  }, config.pollMs);
+
+  return async () => {
+    clearInterval(timer);
+    await active;
+  };
+}
