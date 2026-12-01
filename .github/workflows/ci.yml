@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgres://incident:local-development@127.0.0.1:5432/incident_copilot
+      ANALYSIS_POLL_MS: "0"
     services:
       postgres:
         image: pgvector/pgvector:pg17
