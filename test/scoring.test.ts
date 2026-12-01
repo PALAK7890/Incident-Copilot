@@ -31,3 +31,28 @@ test('13: includes exactly three lines of tolerance on either side', () => {
   for (const line of [39, 45]) assert.equal(scoreCommit(candidate, [{ ...top, line }]).score, 1);
   for (const line of [38, 46]) assert.equal(scoreCommit(candidate, [{ ...top, line }]).score, 0.4);
 });
+
+test('14: halves the second app frame line match', () => {
+  assert.equal(scoreCommit(commit(changed('src/second.ts', hunk)), [top, second]).score, 0.5);
+});
+
+test('15: halves the second app frame file-only match', () => {
+  assert.equal(scoreCommit(commit(changed('src/second.ts')), [top, second]).score, 0.2);
+});
+
+test('16: sums file matches across frames', () => {
+  assert.equal(scoreCommit(commit(changed('src/top.ts'), changed('src/second.ts')), [top, second]).score, 0.6);
+});
+
+test('17: caps the total at one', () => {
+  assert.equal(scoreCommit(commit(changed('src/top.ts', hunk), changed('src/second.ts')), [top, second]).score, 1);
+});
+
+test('18: skips non-app frames in the weight and limits scoring to ten app frames', () => {
+  const dependency = { ...top, file: 'node_modules/dependency.js', inApp: false };
+  const candidate = commit(changed('src/top.ts', hunk));
+  const result = scoreCommit(candidate, [dependency, top]);
+  assert.equal(result.score, 1);
+  assert.equal(result.evidence[0]?.frameIndex, 1);
+  assert.equal(scoreCommit(candidate, [...Array<AnalysisFrame>(10).fill(second), top]).score, 0);
+});
