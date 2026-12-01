@@ -1,8 +1,18 @@
+import { analysisConfig } from './analysis/config.js';
+import { startWorker } from './analysis/worker.js';
+import { GitHubClient } from './github/client.js';
 import { createApp } from './app.js';
 import { connect } from './db.js';
 
+const config = analysisConfig();
+const token = process.env.GITHUB_TOKEN?.trim();
 const pool = connect();
 await pool.query('SELECT 1');
+
+const stopWorker = token
+  ? startWorker({ db: pool, github: new GitHubClient({ token }), config })
+  : undefined;
+if (!token && config.pollMs !== 0) console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
 
 const port = Number(process.env.PORT ?? 3000);
 const server = createApp(pool).listen(port, () => {
@@ -12,7 +22,8 @@ const server = createApp(pool).listen(port, () => {
 pool.on('error', (error) => console.error('Idle database connection failed', error.name));
 
 function shutdown() {
-  server.close(() => void pool.end());
+  const workerStopped = stopWorker?.();
+  server.close(() => void Promise.resolve(workerStopped).then(() => pool.end()));
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);
