@@ -23,3 +23,34 @@ export async function failAnalysis(db: Pool, incidentId: string, code: string) {
     [incidentId, code],
   );
 }
+
+export async function saveSuspects(db: Pool, incidentId: string, suspects: ReturnType<typeof rankSuspects>) {
+  const client = await db.connect();
+  let discard = false;
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM suspects WHERE incident_id = $1', [incidentId]);
+    for (const suspect of suspects) {
+      await client.query(
+        'INSERT INTO suspects (incident_id, rank, commit_sha, score, message, author, committed_at, html_url, evidence) ' +
+        'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+        [incidentId, suspect.rank, suspect.sha, suspect.score, suspect.message, suspect.author,
+          suspect.committedAt, suspect.htmlUrl, JSON.stringify(suspect.evidence)],
+      );
+    }
+    await client.query(
+      "UPDATE incidents SET analysis_status = 'done', analyzed_at = now(), analysis_error = NULL WHERE id = $1",
+      [incidentId],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      discard = true;
+    }
+    throw error;
+  } finally {
+    client.release(discard);
+  }
+}
