@@ -1,0 +1,133 @@
+import express, { type ErrorRequestHandler } from 'express';
+import type { Pool } from 'pg';
+import { z } from 'zod';
+import { recordEvent } from './incidents.js';
+import { hashKey } from './keys.js';
+
+const eventBody = z.object({
+  message: z.string().trim().min(1).max(4096),
+  stackTrace: z.string().max(32_768).default(''),
+});
+
+const listQuery = z.object({
+  status: z.enum(['open', 'resolved']).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
+
+const incidentFields = `id, fingerprint, message, status,
+  first_seen AS "firstSeen", last_seen AS "lastSeen", event_count AS "eventCount"`;
+
+export function createApp(pool: Pool) {
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.get('/health', async (_req, res) => {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok' });
+  });
+
+  const api = express.Router();
+  api.use(async (req, res, next) => {
+    const key = /^Bearer (ic_[0-9a-f]{64})$/i.exec(req.get('authorization') ?? '')?.[1];
+    const project = key && (await pool.query(
+      'SELECT id FROM projects WHERE api_key_hash = $1', [hashKey(key)],
+    )).rows[0];
+    if (!project) {
+      res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Invalid project API key' });
+      return;
+    }
+    res.locals.projectId = project.id;
+    next();
+  });
+
+  api.post('/events', express.json({ limit: '256kb' }), async (req, res) => {
+    const parsed = eventBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid event', details: parsed.error.flatten().fieldErrors });
+      return;
+    }
+    const { message, stackTrace } = parsed.data;
+    res.status(201).json(await recordEvent(pool, res.locals.projectId, message, stackTrace));
+  });
+
+  api.get('/incidents', async (req, res) => {
+    const parsed = listQuery.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid incident filters' });
+      return;
+    }
+    const { status, limit, offset } = parsed.data;
+    const result = await pool.query(
+      `SELECT ${incidentFields} FROM incidents
+       WHERE project_id = $1 AND ($2::text IS NULL OR status = $2)
+       ORDER BY last_seen DESC, id DESC LIMIT $3 OFFSET $4`,
+      [res.locals.projectId, status ?? null, limit, offset],
+    );
+    res.json({ incidents: result.rows });
+  });
+
+  api.param('id', (_req, res, next, id: string) => {
+    if (!z.uuid().safeParse(id).success) {
+      res.status(400).json({ error: 'Invalid incident ID' });
+      return;
+    }
+    next();
+  });
+
+  api.get('/incidents/:id', async (req, res) => {
+    const result = await pool.query(
+      `SELECT ${incidentFields}, (
+         SELECT json_build_object('id', id, 'message', message, 'stackTrace', stack_trace,
+                                  'frames', frames, 'createdAt', created_at)
+         FROM events WHERE project_id = $1 AND incident_id = $2
+         ORDER BY created_at DESC, id DESC LIMIT 1
+       ) AS "latestEvent"
+       FROM incidents WHERE project_id = $1 AND id = $2`,
+      [res.locals.projectId, req.params.id],
+    );
+    if (!result.rowCount) {
+      res.status(404).json({ error: 'Incident not found' });
+      return;
+    }
+    res.json(result.rows[0]);
+  });
+
+  api.post('/incidents/:id/resolve', async (req, res) => {
+    const result = await pool.query(
+      `UPDATE incidents SET status = 'resolved'
+       WHERE project_id = $1 AND id = $2 RETURNING ${incidentFields}`,
+      [res.locals.projectId, req.params.id],
+    );
+    if (!result.rowCount) {
+      res.status(404).json({ error: 'Incident not found' });
+      return;
+    }
+    res.json(result.rows[0]);
+  });
+
+  app.use(api);
+
+  const handleError: ErrorRequestHandler = (error, _req, res, next) => {
+    if (res.headersSent) {
+      next(error);
+      return;
+    }
+    if (error.status === 413) {
+      res.status(413).json({ error: 'Event body too large' });
+      return;
+    }
+    if (error.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'Malformed JSON' });
+      return;
+    }
+    if (error.status === 415) {
+      res.status(415).json({ error: 'Unsupported request encoding' });
+      return;
+    }
+    console.error('Request failed', { name: error.name, code: error.code });
+    res.status(500).json({ error: 'Internal server error' });
+  };
+  app.use(handleError);
+  return app;
+}
