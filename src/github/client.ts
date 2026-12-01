@@ -1,10 +1,21 @@
 import { z } from 'zod';
 import { GitHubError } from './error.js';
-import type { CommitWindow } from './types.js';
+import type { CommitWindow, GitHubSource } from './types.js';
 
 const summaries = z.array(z.object({ sha: z.string().min(1) }));
 
-export class GitHubClient {
+const detail = z.object({
+  sha: z.string().min(1),
+  files: z.array(z.object({ filename: z.string(), status: z.string(), patch: z.string().optional() })),
+  commit: z.object({
+    message: z.string(),
+    author: z.object({ name: z.string().nullish() }).nullish(),
+    committer: z.object({ date: z.iso.datetime({ offset: true }).nullish() }).nullish(),
+  }),
+  html_url: z.string().nullish(),
+});
+
+export class GitHubClient implements GitHubSource {
   constructor(private readonly options: { token: string; fetch?: typeof fetch }) {}
 
   private async request<T>(repo: string, suffix: string, schema: z.ZodType<T>, query?: URLSearchParams) {
@@ -36,5 +47,18 @@ export class GitHubClient {
     const query = new URLSearchParams({ since, until, per_page: String(perPage) });
     if (sha) query.set('sha', sha);
     return this.request(repo, '', summaries, query);
+  }
+
+  async getCommit(repo: string, sha: string) {
+    if (sha === '.' || sha === '..' || !sha) throw new GitHubError('http_error');
+    const result = await this.request(repo, '/' + encodeURIComponent(sha), detail);
+    return {
+      sha: result.sha,
+      files: result.files,
+      message: result.commit.message,
+      author: result.commit.author?.name ?? null,
+      committedAt: result.commit.committer?.date ?? null,
+      htmlUrl: result.html_url ?? null,
+    };
   }
 }
