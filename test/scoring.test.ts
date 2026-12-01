@@ -56,3 +56,19 @@ test('18: skips non-app frames in the weight and limits scoring to ten app frame
   assert.equal(result.evidence[0]?.frameIndex, 1);
   assert.equal(scoreCommit(candidate, [...Array<AnalysisFrame>(10).fill(second), top]).score, 0);
 });
+
+test('19: excludes commits with no evidence', () => {
+  assert.deepEqual(rankSuspects([commit(changed('src/other.ts'))], [top], { topN: 5 }), []);
+});
+
+test('20: ranks by score, then newest time, and caps the result count', () => {
+  const candidates = [
+    { ...commit(changed('src/top.ts')), sha: 'older', committedAt: '2026-01-01T00:00:00Z' },
+    { ...commit(changed('src/top.ts')), sha: 'newer', committedAt: '2026-02-01T00:00:00Z' },
+    { ...commit(changed('src/top.ts', hunk)), sha: 'best', committedAt: null },
+  ];
+  const result = rankSuspects(candidates, [top], { topN: 2 });
+  assert.deepEqual(result.map(({ sha, rank }) => ({ sha, rank })), [
+    { sha: 'best', rank: 1 }, { sha: 'newer', rank: 2 },
+  ]);
+});
