@@ -7,6 +7,8 @@ import { hashKey } from './keys.js';
 const eventBody = z.object({
   message: z.string().trim().min(1).max(4096),
   stackTrace: z.string().max(32_768).default(''),
+  release: z.string().max(100).optional(),
+  environment: z.string().max(50).optional(),
 });
 
 const listQuery = z.object({
@@ -47,8 +49,8 @@ export function createApp(pool: Pool) {
       res.status(400).json({ error: 'Invalid event', details: parsed.error.flatten().fieldErrors });
       return;
     }
-    const { message, stackTrace } = parsed.data;
-    res.status(201).json(await recordEvent(pool, res.locals.projectId, message, stackTrace));
+    const { message, stackTrace, release, environment } = parsed.data;
+    res.status(201).json(await recordEvent(pool, res.locals.projectId, message, stackTrace, { release, environment }));
   });
 
   api.get('/incidents', async (req, res) => {
