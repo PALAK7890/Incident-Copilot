@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { recordEvent } from './incidents.js';
+import { queueIncidentAnalysis } from './analysis/state.js';
 import { hashKey } from './keys.js';
 
 const eventBody = z.object({
@@ -101,6 +102,20 @@ export function createApp(pool: Pool) {
       return;
     }
     res.json(result.rows[0]);
+  });
+
+  api.post('/incidents/:id/analyze', async (req, res) => {
+    const incidentId = req.params.id;
+    const status = await queueIncidentAnalysis(pool, res.locals.projectId, incidentId);
+    if (status === null) {
+      res.status(404).json({ error: 'Incident not found' });
+      return;
+    }
+    if (status === 'running') {
+      res.status(409).json({ error: 'Incident analysis is already running' });
+      return;
+    }
+    res.status(202).json({ incidentId, analysisStatus: status });
   });
 
   api.post('/incidents/:id/resolve', async (req, res) => {
