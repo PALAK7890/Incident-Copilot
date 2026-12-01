@@ -36,3 +36,17 @@ export function scoreCommit(commit: GitHubCommit, frames: AnalysisFrame[]) {
   }
   return { score: Number(Math.min(1, total).toFixed(4)), evidence };
 }
+
+function commitTime(value: string | null) {
+  const time = Date.parse(value ?? '');
+  return Number.isNaN(time) ? -Infinity : time;
+}
+
+export function rankSuspects(commits: GitHubCommit[], frames: AnalysisFrame[], { topN }: { topN: number }) {
+  return commits.map((commit) => ({ ...commit, ...scoreCommit(commit, frames) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || commitTime(b.committedAt) - commitTime(a.committedAt)
+      || (a.sha < b.sha ? -1 : Number(a.sha > b.sha)))
+    .slice(0, topN)
+    .map(({ files: _files, ...suspect }, index) => ({ ...suspect, rank: index + 1 }));
+}
