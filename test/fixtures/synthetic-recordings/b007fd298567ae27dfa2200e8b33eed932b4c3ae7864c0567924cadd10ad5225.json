@@ -1,0 +1,9 @@
+{
+  "key": "b007fd298567ae27dfa2200e8b33eed932b4c3ae7864c0567924cadd10ad5225",
+  "model": "synthetic-test-only",
+  "text": "{\"summary\":\"Synthetic test response.\",\"suspects\":[{\"commitSha\":\"980e39790fb8c6ba8b712cd2a79bc9666402edaf\",\"confidence\":0.02,\"reasoning\":\"Synthetic test judgment.\",\"citations\":[]}]}",
+  "usage": {
+    "inputTokens": 100,
+    "outputTokens": 10
+  }
+}

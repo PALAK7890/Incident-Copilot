@@ -1,0 +1,9 @@
+{
+  "key": "efd6f0f067a74585e23a207b7c9420ef0ea99cbb6d6db53d1db316ca51e75556",
+  "model": "synthetic-test-only",
+  "text": "{\"summary\":\"Synthetic test response.\",\"suspects\":[{\"commitSha\":\"3cfeae2b86c0b0a8aff5065a8732d28e10d171ec\",\"confidence\":0.02,\"reasoning\":\"Synthetic test judgment.\",\"citations\":[]},{\"commitSha\":\"f412dbc165d27a5642855eddb70998e22d38a872\",\"confidence\":0.95,\"reasoning\":\"Synthetic test judgment.\",\"citations\":[]},{\"commitSha\":\"fbac90bb63c7b176417b00f26f4e17d10bd5c12d\",\"confidence\":0.02,\"reasoning\":\"Synthetic test judgment.\",\"citations\":[]}]}",
+  "usage": {
+    "inputTokens": 100,
+    "outputTokens": 10
+  }
+}
