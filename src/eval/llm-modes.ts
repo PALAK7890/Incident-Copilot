@@ -45,7 +45,16 @@ export function modeClient(mode: Mode, dir: string, options: Parameters<typeof c
       const reply = await live.complete(prompt, (value) => { usage = value; onUsage?.(value); });
       const key = promptKey(prompt);
       const clean = (value: string) => redactSecrets(value.replaceAll(options.apiKey, '[REDACTED]'));
-      const text = clean(reply);
+      let text = clean(reply);
+      if (text !== reply) {
+        // Redact inside structured string values without consuming their closing JSON quotes.
+        try {
+          text = JSON.stringify(JSON.parse(reply), (_key, value: unknown) =>
+            typeof value === 'string' ? clean(value) : value);
+        } catch {
+          // Keep the redacted free-form reply for the normal validation and retry path.
+        }
+      }
       const recording = { key, model: clean(options.model), text, usage };
       await mkdir(dir, { recursive: true });
       const temp = join(dir, randomUUID() + '.tmp');

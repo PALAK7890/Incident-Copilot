@@ -50,6 +50,10 @@ test('E27 record writes only text model hash and usage', async t => {
   const file = await readFile(join(dir,promptKey(prompt)+'.json'),'utf8');
   assert.deepEqual(Object.keys(JSON.parse(file)).sort(),['key','model','text','usage']);
   for(const secret of [opts.apiKey,'x-api-key','anthropic-version','privateMetadata']) assert.ok(!file.includes(secret));
+  const structured = modeClient('record', dir, {
+    ...opts, fetch: async () => providerResponse(JSON.stringify({summary:'api_key=private-value', suspects:[]})),
+  })!;
+  assert.deepEqual(JSON.parse(await structured.complete(prompt)), {summary:'api_key=[REDACTED]', suspects:[]});
 });
 test('E28 live modes require a key before any network access', async () => {
   let calls = 0;
