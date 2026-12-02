@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { rankCandidates } from './scoring.js';
 import type { Pool } from 'pg';
 import type { analysisConfig } from '../analysis/config.js';
 import { parseStack } from '../fingerprint.js';
@@ -8,7 +8,7 @@ import type { GitHubSource } from '../github/types.js';
 import type { LlmClient } from '../llm/client.js';
 import { LlmError } from '../llm/error.js';
 import { buildPrompt } from '../llm/prompt.js';
-import { reviewSuspects } from './review.js';
+import { promptKey, reviewSuspects } from './review.js';
 import { finishWithoutRanking } from './state.js';
 import { loadRankingInput, saveRanking } from './store.js';
 
@@ -16,7 +16,7 @@ export interface RankingDeps {
   db: Pool;
   github: Pick<GitHubSource, 'getCommit'>;
   llm: LlmClient | null;
-  config: Pick<ReturnType<typeof analysisConfig>, 'llm'>;
+  config: Pick<ReturnType<typeof analysisConfig>, 'llm' | 'deterministicWeight'>;
 }
 
 export async function rankIncident(incidentId: string, { db, github, llm, config }: RankingDeps, token?: string) {
@@ -58,18 +58,18 @@ export async function rankIncident(incidentId: string, { db, github, llm, config
       candidates,
     }, { maxChars: config.llm.maxPromptChars });
 
-    const hash = createHash('sha256').update(prompt.system + '\n' + prompt.user).digest('hex');
-    if (incident.llm_input_hash === hash && incident.llm_result) {
-      await saveRanking(db, incidentId, suspects, hash, incident.llm_result, token);
-      return;
+    const hash = promptKey(prompt);
+    let result = incident.llm_input_hash === hash ? incident.llm_result : null;
+    if (!result) {
+      const parsed = await reviewSuspects(llm, prompt);
+      if (!parsed.ok) {
+        await finishWithoutRanking(db, incidentId, 'failed', 'invalid_response', token);
+        return;
+      }
+      result = parsed.value;
     }
-
-    const parsed = await reviewSuspects(llm, prompt);
-    if (!parsed.ok) {
-      await finishWithoutRanking(db, incidentId, 'failed', 'invalid_response', token);
-      return;
-    }
-    await saveRanking(db, incidentId, suspects, hash, parsed.value, token);
+    const ranked = rankCandidates({ candidates: suspects, llmValue: result, weight: config.deterministicWeight });
+    await saveRanking(db, incidentId, ranked, hash, result, token);
   } catch (error) {
     if (!(error instanceof LlmError || error instanceof GitHubError)) throw error;
     await finishWithoutRanking(db, incidentId, 'failed', error.code, token);

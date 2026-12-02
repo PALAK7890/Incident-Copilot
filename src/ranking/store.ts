@@ -2,7 +2,7 @@ import { inTransaction } from '../db.js';
 import type { Pool } from 'pg';
 import type { scoreCommit } from '../analysis/scoring.js';
 import type { LlmResult } from '../llm/response.js';
-import { rankFinal } from './scoring.js';
+import type { rankCandidates } from './scoring.js';
 
 export async function loadRankingInput(db: Pool, incidentId: string) {
   const incident = await db.query<{
@@ -26,7 +26,7 @@ export async function loadRankingInput(db: Pool, incidentId: string) {
 }
 
 export async function saveRanking(
-  db: Pool, incidentId: string, suspects: Parameters<typeof rankFinal>[0], hash: string, result: LlmResult, token?: string,
+  db: Pool, incidentId: string, suspects: ReturnType<typeof rankCandidates>, hash: string, result: LlmResult, token?: string,
 ) {
   await inTransaction(db, async (client) => {
     const owned = await client.query(
@@ -37,7 +37,7 @@ export async function saveRanking(
     );
     if (!owned.rowCount) return;
 
-    for (const suspect of rankFinal(suspects, result)) {
+    for (const suspect of suspects) {
       await client.query(
         'UPDATE suspects SET llm_confidence = $3, llm_reasoning = $4, llm_citations = $5, final_score = $6, rank = $7 ' +
         'WHERE incident_id = $1 AND commit_sha = $2',
