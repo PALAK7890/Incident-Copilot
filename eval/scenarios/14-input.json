@@ -1,0 +1,67 @@
+{
+  "id": "14-input",
+  "title": "Import rejects a malformed partner record",
+  "tag": "unanswerable",
+  "bugClass": "bad input",
+  "incident": {
+    "title": "Import rejects a malformed partner record",
+    "errorType": "ValidationError",
+    "message": "Negative item weight in partner feed"
+  },
+  "stack": "ValidationError: Negative item weight in partner feed\n    at checkWeight (/srv/src/validation.ts:29:11)",
+  "expectedCulprit": null,
+  "commits": [
+    {
+      "sha": "4aad8a2c63e2dcdfc0a7187f3afce5d7ff93533a",
+      "message": "Compress feed snapshots",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/archive.ts",
+          "status": "modified",
+          "patch": "@@ -17,1 +17,1 @@\n-write(bytes);\n+write(gzip(bytes));"
+        }
+      ]
+    },
+    {
+      "sha": "83843d7a1c40c0fb6609d4076985298095726cea",
+      "message": "Sort rejected rows",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/report.ts",
+          "status": "modified",
+          "patch": "@@ -61,1 +61,1 @@\n-return errors;\n+return errors.sort(byRow);"
+        }
+      ]
+    },
+    {
+      "sha": "980e39790fb8c6ba8b712cd2a79bc9666402edaf",
+      "message": "Include row number on invalid weights",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/validation.ts",
+          "status": "modified",
+          "patch": "@@ -29,1 +29,1 @@\n-throw new ValidationError(\"negative weight\");\n+throw new ValidationError(\"negative weight\", { row });"
+        }
+      ]
+    },
+    {
+      "sha": "9ee6508e0aaf5fc7d72236f90a1c178493fa4f4b",
+      "message": "Describe feed source",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/feed.ts",
+          "status": "modified",
+          "patch": "@@ -9,1 +9,1 @@\n-return { rows };\n+return { rows, source };"
+        }
+      ]
+    }
+  ]
+}

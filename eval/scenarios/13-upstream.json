@@ -1,0 +1,67 @@
+{
+  "id": "13-upstream",
+  "title": "Carrier quote endpoint returns service unavailable",
+  "tag": "unanswerable",
+  "bugClass": "external outage",
+  "incident": {
+    "title": "Carrier quote endpoint returns service unavailable",
+    "errorType": "UpstreamError",
+    "message": "Carrier responded 503 across all regions"
+  },
+  "stack": "UpstreamError: Carrier responded 503 across all regions\n    at quote (/srv/src/carrier.ts:44:11)",
+  "expectedCulprit": null,
+  "commits": [
+    {
+      "sha": "0d044f4b05d1a4c5ad0fb0b5acf4f4aa588d5014",
+      "message": "Include carrier region in logs",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/carrier.ts",
+          "status": "modified",
+          "patch": "@@ -12,1 +12,1 @@\n-debug(id);\n+debug(id, region);"
+        }
+      ]
+    },
+    {
+      "sha": "5b9da2c8d28b4c14fe21eab80f29c9bb09593f30",
+      "message": "Group status metrics by region",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/status.ts",
+          "status": "modified",
+          "patch": "@@ -27,1 +27,1 @@\n-count(status);\n+count(status, region);"
+        }
+      ]
+    },
+    {
+      "sha": "794f3a90a7cf581e68a39a6513d04a1ca683d2b3",
+      "message": "Use smaller quote batches",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/batch.ts",
+          "status": "modified",
+          "patch": "@@ -36,1 +36,1 @@\n-const size = 16;\n+const size = 8;"
+        }
+      ]
+    },
+    {
+      "sha": "844264f011cb0dff98d5033774206939b3b366f2",
+      "message": "Trim tracking numbers",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/tracking.ts",
+          "status": "modified",
+          "patch": "@@ -15,1 +15,1 @@\n-return code;\n+return code.trim();"
+        }
+      ]
+    }
+  ]
+}

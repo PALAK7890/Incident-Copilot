@@ -1,0 +1,67 @@
+{
+  "id": "15-window",
+  "title": "Historical rows fail checksum verification",
+  "tag": "unanswerable",
+  "bugClass": "outside commit window",
+  "incident": {
+    "title": "Historical rows fail checksum verification",
+    "errorType": "ChecksumError",
+    "message": "Legacy row stored with incompatible checksum"
+  },
+  "stack": "ChecksumError: Legacy row stored with incompatible checksum\n    at verify (/srv/src/checksum.ts:57:11)",
+  "expectedCulprit": null,
+  "commits": [
+    {
+      "sha": "08622d8f4a792d17a29c40abfe49e257a579826c",
+      "message": "Increase archive page size",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/archive.ts",
+          "status": "modified",
+          "patch": "@@ -15,1 +15,1 @@\n-const size = 200;\n+const size = 400;"
+        }
+      ]
+    },
+    {
+      "sha": "7be8b0761f7463ab9e3c1a9b305e4088820f5047",
+      "message": "Track migration duration",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/migrate.ts",
+          "status": "modified",
+          "patch": "@@ -84,1 +84,1 @@\n-log(id);\n+log(id, elapsed);"
+        }
+      ]
+    },
+    {
+      "sha": "ecee48f1c72ba8de63d684423937a9d2fc37a1c1",
+      "message": "Include shard in worker labels",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/worker.ts",
+          "status": "modified",
+          "patch": "@@ -26,1 +26,1 @@\n-label(worker);\n+label(worker, shard);"
+        }
+      ]
+    },
+    {
+      "sha": "f87e69e25567d1119363b4383e5c4aba29c2f2fe",
+      "message": "Cache checksum display labels",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/checksum.ts",
+          "status": "modified",
+          "patch": "@@ -10,1 +10,1 @@\n-return describe(algorithm);\n+return labels.get(algorithm) ?? describe(algorithm);"
+        }
+      ]
+    }
+  ]
+}
