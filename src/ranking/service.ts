@@ -8,7 +8,7 @@ import type { GitHubSource } from '../github/types.js';
 import type { LlmClient } from '../llm/client.js';
 import { LlmError } from '../llm/error.js';
 import { buildPrompt } from '../llm/prompt.js';
-import { promptKey, reviewSuspects } from './review.js';
+import { prepareReviewCandidates, promptKey, reviewSuspects } from './review.js';
 import { finishWithoutRanking } from './state.js';
 import { loadRankingInput, saveRanking } from './store.js';
 
@@ -34,16 +34,7 @@ export async function rankIncident(incidentId: string, { db, github, llm, config
   try {
     const shortlist = suspects.slice(0, config.llm.maxSuspects);
     const commits = await fetchCommitDetails(github, incident.github_repo, shortlist.map((suspect) => suspect.commitSha));
-    const bySha = new Map(commits.map((commit) => [commit.sha, commit]));
-    const candidates = shortlist.flatMap((suspect) => {
-      const commit = bySha.get(suspect.commitSha);
-      if (!commit) return [];
-      const matched = new Set(suspect.evidence.map((item) => item.matchedRepoPath));
-      return [{
-        ...commit, deterministicScore: suspect.deterministicScore,
-        files: commit.files.map((file) => ({ ...file, matched: matched.has(file.filename) })),
-      }];
-    });
+    const candidates = prepareReviewCandidates(commits, shortlist);
     if (!candidates.length) {
       await finishWithoutRanking(db, incidentId, 'skipped', undefined, token);
       return;

@@ -7,7 +7,7 @@ const configSchema = z.object({
   ANALYSIS_POLL_MS: z.coerce.number().int().min(0).max(2_147_483_647).default(5000),
   ANALYSIS_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(36500).default(7),
   ANALYSIS_MAX_COMMITS: z.coerce.number().int().min(1).max(100).default(30),
-  LLM_DETERMINISTIC_WEIGHT: z.string().trim().min(1).pipe(z.coerce.number().min(0).max(1)).catch(0.4),
+  LLM_DETERMINISTIC_WEIGHT: z.string().trim().min(1).transform(Number).pipe(z.number().min(0).max(1)).catch(0.4),
   LLM_MODEL: z.string().trim().min(1).catch('claude-sonnet-5-5'),
   LLM_TIMEOUT_MS: integerSetting(30000, 2_147_483_647),
   LLM_MAX_TOKENS: integerSetting(1500),

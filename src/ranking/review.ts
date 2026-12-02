@@ -1,3 +1,4 @@
+import type { GitHubCommit } from '../github/types.js';
 import { createHash } from 'node:crypto';
 import type { LlmClient } from '../llm/client.js';
 import type { buildPrompt } from '../llm/prompt.js';
@@ -16,4 +17,19 @@ export async function reviewSuspects(llm: LlmClient, prompt: ReturnType<typeof b
 
 export function promptKey({ system, user }: { system: string; user: string }) {
   return createHash('sha256').update(system + '\n' + user).digest('hex');
+}
+
+export function prepareReviewCandidates(commits: GitHubCommit[], shortlist: {
+  commitSha: string; deterministicScore: number; evidence: { matchedRepoPath: string }[];
+}[]) {
+  const bySha = new Map(commits.map((commit) => [commit.sha, commit]));
+  return shortlist.flatMap((suspect) => {
+    const commit = bySha.get(suspect.commitSha);
+    if (!commit) return [];
+    const matched = new Set(suspect.evidence.map((item) => item.matchedRepoPath));
+    return [{
+      ...commit, deterministicScore: suspect.deterministicScore,
+      files: commit.files.map((file) => ({ ...file, matched: matched.has(file.filename) })),
+    }];
+  });
 }

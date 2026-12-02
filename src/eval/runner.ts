@@ -5,7 +5,7 @@ import type { LlmClient, TokenUsage } from '../llm/client.js';
 import { LlmError } from '../llm/error.js';
 import { buildPrompt } from '../llm/prompt.js';
 import type { LlmResult } from '../llm/response.js';
-import { reviewSuspects } from '../ranking/review.js';
+import { prepareReviewCandidates, reviewSuspects } from '../ranking/review.js';
 import { rankCandidates, type Suspect } from '../ranking/scoring.js';
 import { computeMetrics, rankOfCulprit } from './metrics.js';
 import type { Scenario } from './scenarios.js';
@@ -27,12 +27,9 @@ export function prepare(scenario: Scenario, config: ReturnType<typeof analysisCo
   const commits = scenario.commits.map((commit) => ({ ...commit, htmlUrl: null }));
   const shortlist = rankSuspects(commits, frames, config);
   const candidates = shortlist.map((s) => ({ commitSha: s.sha, deterministicScore: s.score, committedAt: s.committedAt }));
-  const bySha = new Map(commits.map((c) => [c.sha, c]));
-  const review = shortlist.slice(0, config.llm.maxSuspects).map((s) => {
-    const matched = new Set(s.evidence.map((e) => e.matchedRepoPath));
-    const commit = bySha.get(s.sha)!;
-    return { ...commit, deterministicScore: s.score, files: commit.files.map((f) => ({ ...f, matched: matched.has(f.filename) })) };
-  });
+  const review = prepareReviewCandidates(commits, shortlist.slice(0, config.llm.maxSuspects).map((s) => ({
+    commitSha: s.sha, deterministicScore: s.score, evidence: s.evidence,
+  })));
   return { candidates, promptInput: { incident: scenario.incident, frames, candidates: review } };
 }
 
