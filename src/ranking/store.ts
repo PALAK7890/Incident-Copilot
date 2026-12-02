@@ -23,3 +23,36 @@ export async function loadRankingInput(db: Pool, incidentId: string) {
   );
   return { incident: incident.rows[0], suspects: suspects.rows };
 }
+
+export async function saveRanking(
+  db: Pool, incidentId: string, suspects: Parameters<typeof rankFinal>[0], hash: string, result: LlmResult,
+) {
+  const client = await db.connect();
+  let discard = false;
+  try {
+    await client.query('BEGIN');
+    for (const suspect of rankFinal(suspects, result)) {
+      await client.query(
+        'UPDATE suspects SET llm_confidence = $3, llm_reasoning = $4, llm_citations = $5, final_score = $6, rank = $7 ' +
+        'WHERE incident_id = $1 AND commit_sha = $2',
+        [incidentId, suspect.commitSha, suspect.llmConfidence, suspect.llmReasoning,
+          suspect.citations === null ? null : JSON.stringify(suspect.citations), suspect.finalScore, suspect.rank],
+      );
+    }
+    await client.query(
+      "UPDATE incidents SET llm_status = 'done', llm_error = NULL, llm_summary = $2, llm_root_cause = $3, " +
+      'llm_input_hash = $4, llm_result = $5, ranked_at = now() WHERE id = $1',
+      [incidentId, result.summary, result.rootCause, hash, JSON.stringify(result)],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      discard = true;
+    }
+    throw error;
+  } finally {
+    client.release(discard);
+  }
+}
