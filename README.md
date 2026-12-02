@@ -1,6 +1,6 @@
 # Incident Copilot
 
-Incident Copilot is an on-call assistant designed to connect production errors to code changes. Phase 1 collects Node.js error events, groups them into incidents, and stores them in PostgreSQL. Phase 2 compares application stack frames with recent GitHub changes and returns a ranked shortlist of suspect commits.
+Incident Copilot is an on-call assistant designed to connect production errors to code changes. Phase 1 collects Node.js error events, groups them into incidents, and stores them in PostgreSQL. Phase 2 compares application stack frames with recent GitHub changes and returns a ranked shortlist of suspect commits. Phase 3 optionally reviews that shortlist with Anthropic and adds a root-cause hypothesis, reasoning, and diff citations.
 
 ## Run locally
 
@@ -39,7 +39,7 @@ The response contains `eventId`, `incidentId`, and `eventCount`. Send the reques
 | POST | `/events` | Store an event and return its incident |
 | GET | `/incidents` | List incidents for the authenticated project |
 | GET | `/incidents/:id` | Return incident details and the latest event with parsed stack frames |
-| POST | `/incidents/:id/analyze` | Queue analysis and return 202, or return 409 while analysis is running |
+| POST | `/incidents/:id/analyze` | Queue both stages and return 202, or return 409 while either stage is running |
 | POST | `/incidents/:id/resolve` | Mark an incident resolved |
 
 All routes except `/health` require the project bearer key. The feed accepts `status=open` or `status=resolved`, `limit` (1–100, default 50), and `offset` (default 0).
@@ -69,6 +69,27 @@ Incident detail includes `analysisStatus`, `analysisError`, `analyzedAt`, and a 
 ### Scoring
 
 The first ten application frames contribute evidence. A matching file contributes 0.4, with 0.6 added if a changed line range covers the frame line within three lines of tolerance. For application frame index `i` starting at zero, divide its contribution by `i + 1`. The commit score is the sum capped at 1 and rounded to four decimal places. The shortlist excludes zero scores and sorts by descending score, newest commit time, and SHA.
+
+## Model ranking
+
+The worker runs this pipeline for each incident:
+
+    event → deterministic GitHub shortlist → optional model review → blended rank
+
+Set `LLM_API_KEY` in `.env` to enable model review. Without a key or any suspects, this stage is marked `skipped`. The other GitHub analysis settings still apply.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `LLM_API_KEY` | Unset | Anthropic API key |
+| `LLM_MODEL` | `claude-sonnet-5-5` | Model sent to the Messages API |
+| `LLM_TIMEOUT_MS` | `30000` | Timeout in milliseconds per request |
+| `LLM_MAX_TOKENS` | `1500` | Maximum response tokens |
+| `LLM_MAX_SUSPECTS` | `5` | Number of deterministic suspects eligible for review |
+| `LLM_MAX_PROMPT_CHARS` | `24000` | Character limit for the initial system and user prompt combined |
+
+The prompt prioritizes matching files, truncates long patches, and drops lower-ranked candidates when necessary to fit the budget. Incident and repository text is placed inside escaped `<untrusted>` blocks. Common credential formats are redacted before sending the prompt. Model output is schema-validated, and unknown commit IDs and citations to files omitted from the prompt are discarded. An invalid structured reply gets one retry. Only normalized, validated results are cached and stored. On failure, the deterministic shortlist remains available and the API returns a short error code.
+
+If a rerun produces the same prompt, the worker reuses the cached result and reapplies it to the new shortlist. Incident detail includes `llmStatus`, `llmError`, `llmSummary`, `llmRootCause`, and `rankedAt`. Each suspect includes `deterministicScore` (the existing `score`), `llmConfidence`, `finalScore`, `llmReasoning`, and `citations`. The final score is `0.4 × deterministic score + 0.6 × model confidence`, rounded to four decimals. Unmentioned commits receive zero model confidence. Equal final scores are ordered by higher deterministic score, then by newer commit time.
 
 ## Verify
 
