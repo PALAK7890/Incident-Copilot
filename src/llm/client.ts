@@ -6,11 +6,17 @@ interface Prompt {
   user: string;
 }
 
+export interface TokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface LlmClient {
-  complete(prompt: Prompt): Promise<string>;
+  complete(prompt: Prompt, onUsage?: (usage: TokenUsage) => void): Promise<string>;
 }
 
 const content = z.object({
+  usage: z.object({ input_tokens: z.number().int().nonnegative(), output_tokens: z.number().int().nonnegative() }).optional(),
   content: z.array(z.object({ type: z.string(), text: z.unknown().optional() })),
 });
 
@@ -18,7 +24,7 @@ export function createLlmClient(options: {
   apiKey: string; model: string; maxTokens: number; timeoutMs: number; fetch?: typeof fetch;
 }): LlmClient {
   return {
-    async complete({ system, user }) {
+    async complete({ system, user }, onUsage) {
       try {
         const response = await (options.fetch ?? fetch)('https://api.anthropic.com/v1/messages', {
           method: 'POST',
@@ -37,6 +43,7 @@ export function createLlmClient(options: {
         if (!response.ok) throw LlmError.fromStatus(response.status);
 
         const data = content.parse(await response.json());
+        if (data.usage) onUsage?.({ inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens });
         const text = data.content.flatMap((block) =>
           block.type === 'text' && typeof block.text === 'string' ? [block.text] : [],
         ).join('\n');
