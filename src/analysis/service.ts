@@ -13,11 +13,11 @@ export interface AnalysisDeps {
   config?: ReturnType<typeof analysisConfig>;
 }
 
-export async function analyzeIncident(incidentId: string, { db, github, config = analysisConfig() }: AnalysisDeps) {
+export async function analyzeIncident(incidentId: string, { db, github, config = analysisConfig() }: AnalysisDeps, token?: string) {
   const input = await loadAnalysisInput(db, incidentId);
   if (!input) return;
   if (input.github_repo === null) {
-    await failAnalysis(db, incidentId, 'no_github_repo');
+    await failAnalysis(db, incidentId, 'no_github_repo', token);
     return;
   }
 
@@ -31,9 +31,9 @@ export async function analyzeIncident(incidentId: string, { db, github, config =
       until: until.toISOString(),
       perPage: config.maxCommits,
     });
-    await saveSuspects(db, incidentId, rankSuspects(commits, frames, config));
+    await saveSuspects(db, incidentId, rankSuspects(commits, frames, config), token);
   } catch (error) {
     if (!(error instanceof GitHubError)) throw error;
-    await failAnalysis(db, incidentId, error.code);
+    await failAnalysis(db, incidentId, error.code, token);
   }
 }

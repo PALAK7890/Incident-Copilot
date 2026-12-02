@@ -26,9 +26,17 @@ export async function loadRankingInput(db: Pool, incidentId: string) {
 }
 
 export async function saveRanking(
-  db: Pool, incidentId: string, suspects: Parameters<typeof rankFinal>[0], hash: string, result: LlmResult,
+  db: Pool, incidentId: string, suspects: Parameters<typeof rankFinal>[0], hash: string, result: LlmResult, token?: string,
 ) {
   await inTransaction(db, async (client) => {
+    const owned = await client.query(
+      "UPDATE incidents SET llm_status = 'done', llm_error = NULL, llm_summary = $2, llm_root_cause = $3, " +
+      'llm_input_hash = $4, llm_result = $5, ranked_at = now(), worker_token = NULL, worker_lease_until = NULL ' +
+      'WHERE id = $1 AND worker_token IS NOT DISTINCT FROM $6::uuid',
+      [incidentId, result.summary, result.rootCause, hash, JSON.stringify(result), token],
+    );
+    if (!owned.rowCount) return;
+
     for (const suspect of rankFinal(suspects, result)) {
       await client.query(
         'UPDATE suspects SET llm_confidence = $3, llm_reasoning = $4, llm_citations = $5, final_score = $6, rank = $7 ' +
@@ -37,10 +45,5 @@ export async function saveRanking(
           suspect.citations === null ? null : JSON.stringify(suspect.citations), suspect.finalScore, suspect.rank],
       );
     }
-    await client.query(
-      "UPDATE incidents SET llm_status = 'done', llm_error = NULL, llm_summary = $2, llm_root_cause = $3, " +
-      'llm_input_hash = $4, llm_result = $5, ranked_at = now() WHERE id = $1',
-      [incidentId, result.summary, result.rootCause, hash, JSON.stringify(result)],
-    );
   });
 }

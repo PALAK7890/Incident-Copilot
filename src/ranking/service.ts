@@ -19,15 +19,15 @@ export interface RankingDeps {
   config: Pick<ReturnType<typeof analysisConfig>, 'llm'>;
 }
 
-export async function rankIncident(incidentId: string, { db, github, llm, config }: RankingDeps) {
+export async function rankIncident(incidentId: string, { db, github, llm, config }: RankingDeps, token?: string) {
   const { incident, suspects } = await loadRankingInput(db, incidentId);
   if (!incident) return;
   if (!suspects.length || !llm) {
-    await finishWithoutRanking(db, incidentId, 'skipped');
+    await finishWithoutRanking(db, incidentId, 'skipped', undefined, token);
     return;
   }
   if (!incident.github_repo) {
-    await finishWithoutRanking(db, incidentId, 'failed', 'no_github_repo');
+    await finishWithoutRanking(db, incidentId, 'failed', 'no_github_repo', token);
     return;
   }
 
@@ -45,7 +45,7 @@ export async function rankIncident(incidentId: string, { db, github, llm, config
       }];
     });
     if (!candidates.length) {
-      await finishWithoutRanking(db, incidentId, 'skipped');
+      await finishWithoutRanking(db, incidentId, 'skipped', undefined, token);
       return;
     }
     const stack = incident.stack_trace ?? '';
@@ -60,18 +60,18 @@ export async function rankIncident(incidentId: string, { db, github, llm, config
 
     const hash = createHash('sha256').update(prompt.system + '\n' + prompt.user).digest('hex');
     if (incident.llm_input_hash === hash && incident.llm_result) {
-      await saveRanking(db, incidentId, suspects, hash, incident.llm_result);
+      await saveRanking(db, incidentId, suspects, hash, incident.llm_result, token);
       return;
     }
 
     const parsed = await reviewSuspects(llm, prompt);
     if (!parsed.ok) {
-      await finishWithoutRanking(db, incidentId, 'failed', 'invalid_response');
+      await finishWithoutRanking(db, incidentId, 'failed', 'invalid_response', token);
       return;
     }
-    await saveRanking(db, incidentId, suspects, hash, parsed.value);
+    await saveRanking(db, incidentId, suspects, hash, parsed.value, token);
   } catch (error) {
     if (!(error instanceof LlmError || error instanceof GitHubError)) throw error;
-    await finishWithoutRanking(db, incidentId, 'failed', error.code);
+    await finishWithoutRanking(db, incidentId, 'failed', error.code, token);
   }
 }

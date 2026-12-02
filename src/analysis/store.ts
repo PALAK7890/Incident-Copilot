@@ -18,15 +18,24 @@ export async function loadAnalysisInput(db: Pool, incidentId: string) {
   return result.rows[0];
 }
 
-export async function failAnalysis(db: Pool, incidentId: string, code: string) {
+export async function failAnalysis(db: Pool, incidentId: string, code: string, token?: string) {
   await db.query(
-    "UPDATE incidents SET analysis_status = 'failed', analysis_error = $2 WHERE id = $1",
-    [incidentId, code],
+    "UPDATE incidents SET analysis_status = 'failed', analysis_error = $2, worker_token = NULL, worker_lease_until = NULL " +
+    "WHERE id = $1 AND worker_token IS NOT DISTINCT FROM $3::uuid",
+    [incidentId, code, token],
   );
 }
 
-export async function saveSuspects(db: Pool, incidentId: string, suspects: ReturnType<typeof rankSuspects>) {
+export async function saveSuspects(db: Pool, incidentId: string, suspects: ReturnType<typeof rankSuspects>, token?: string) {
   await inTransaction(db, async (client) => {
+    const owned = await client.query(
+      "UPDATE incidents SET analysis_status = 'done', analyzed_at = now(), analysis_error = NULL, " +
+      "llm_status = 'pending', llm_error = NULL, llm_summary = NULL, llm_root_cause = NULL, ranked_at = NULL, worker_token = NULL, worker_lease_until = NULL " +
+      "WHERE id = $1 AND worker_token IS NOT DISTINCT FROM $2::uuid",
+      [incidentId, token],
+    );
+    if (!owned.rowCount) return;
+
     await client.query('DELETE FROM suspects WHERE incident_id = $1', [incidentId]);
     for (const suspect of suspects) {
       await client.query(
@@ -36,10 +45,5 @@ export async function saveSuspects(db: Pool, incidentId: string, suspects: Retur
           suspect.committedAt, suspect.htmlUrl, JSON.stringify(suspect.evidence)],
       );
     }
-    await client.query(
-      "UPDATE incidents SET analysis_status = 'done', analyzed_at = now(), analysis_error = NULL, " +
-      "llm_status = 'pending', llm_error = NULL, llm_summary = NULL, llm_root_cause = NULL, ranked_at = NULL WHERE id = $1",
-      [incidentId],
-    );
   });
 }

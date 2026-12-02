@@ -1,3 +1,4 @@
+import { whileClaimed } from '../worker-lease.js';
 import type { LlmClient } from '../llm/client.js';
 import { runRankingOnce } from '../ranking/worker.js';
 import { analysisConfig } from './config.js';
@@ -8,12 +9,14 @@ import { failAnalysis } from './store.js';
 export async function runAnalysisOnce(deps: AnalysisDeps) {
   const incident = await claimNextIncident(deps.db);
   if (!incident) return null;
-  try {
-    await analyzeIncident(incident.id, deps);
-  } catch (error) {
-    await failAnalysis(deps.db, incident.id, 'analysis_failed');
-    throw error;
-  }
+  await whileClaimed(deps.db, incident.worker_token, incident.id, async () => {
+    try {
+      await analyzeIncident(incident.id, deps, incident.worker_token);
+    } catch (error) {
+      await failAnalysis(deps.db, incident.id, 'analysis_failed', incident.worker_token);
+      throw error;
+    }
+  });
   return incident.id;
 }
 
