@@ -1,3 +1,4 @@
+import { rankCandidates } from '../ranking/scoring.js';
 import { z } from 'zod';
 import type { Mode } from './llm-modes.js';
 import { modes, usageSchema } from './llm-modes.js';
@@ -14,11 +15,15 @@ export const reportSchema = z.object({
   headline: pair, byTag: z.record(z.string(), pair), byBugClass: z.record(z.string(), pair),
   abstention: z.object({ n: z.int().nonnegative(), deterministic: fraction, blended: fraction }),
   llmFailed: z.int().nonnegative(),
-  calls: z.int().nonnegative(), callsWithUsage: z.int().nonnegative(), tokens: usageSchema,
+  calls: z.int().nonnegative(), callsWithUsage: z.int().nonnegative(), tokens: usageSchema, totalTokens: z.int().nonnegative(),
   estimatedCost: z.number().nonnegative().nullable(), latency: z.object({ p50: z.number(), p95: z.number() }),
   sweep: z.array(metric.extend({ weight: fraction })).optional(), recommendedWeight: fraction.nullable().optional(),
   scenarios: z.array(z.object({
     id: z.string(), tag: z.string(), bugClass: z.string(), status: z.string(), error: z.string().optional(),
+    expectedCulprit: z.string().nullable(),
+    candidates: z.array(z.object({
+      commitSha: z.string(), deterministicScore: fraction, llmConfidence: fraction.nullable(), finalScore: fraction, rank: z.int().positive(),
+    })),
     deterministicRank: z.int().positive().nullable(), blendedRank: z.int().positive().nullable(),
     calls: z.array(z.object({ ms: z.number().nonnegative(), usage: usageSchema.optional() })),
   })),
@@ -54,11 +59,16 @@ export function summarize(rows: Observation[], options: {
     calls: calls.length, callsWithUsage: usages.length,
     tokens: usages.reduce((sum, u) => ({ inputTokens: sum.inputTokens + u.inputTokens,
       outputTokens: sum.outputTokens + u.outputTokens }), { inputTokens: 0, outputTokens: 0 }),
+    totalTokens: usages.reduce((sum, u) => sum + u.inputTokens + u.outputTokens, 0),
     estimatedCost: usages.length === calls.length ? estimateCost(usages, options.prices ?? {}) : null,
     latency: { p50: percentile(latencies, 50), p95: percentile(latencies, 95) },
     sweep, recommendedWeight: sweep ? pickBestWeight(sweep) : undefined,
     scenarios: rows.map((r) => ({
       id: r.id, tag: r.tag, bugClass: r.bugClass, status: r.status, error: r.error,
+      expectedCulprit: r.expectedCulprit,
+      candidates: rankCandidates({ candidates: r.candidates, llmValue: r.llmValue, weight })
+        .map(({commitSha, deterministicScore, llmConfidence, finalScore, rank}) =>
+          ({commitSha, deterministicScore, llmConfidence, finalScore, rank})),
       deterministicRank: scores(r, weight, true).rank, blendedRank: scores(r, weight).rank, calls: r.calls,
     })),
   });
@@ -83,12 +93,13 @@ export function formatReport(results: Report, { generatedAt }: { generatedAt: st
     lines.push('');
   };
   table('Headline', { answerable: r.headline });
+  if (r.mode === 'deterministic') lines.push('This offline run uses deterministic scores in both rows. Live-model performance is unmeasured.', '');
   table('Per bug class', r.byBugClass);
   table('Per tag', r.byTag);
   lines.push('Unanswerable scenarios: ' + r.abstention.n + '. Abstention rate at 0.5: deterministic ' +
     r.abstention.deterministic + ', blended ' + r.abstention.blended + '.', '',
     'LLM failures: ' + r.llmFailed + '. Calls: ' + r.calls + '. Calls with usage: ' + r.callsWithUsage + '.', '',
-    'Tokens: ' + r.tokens.inputTokens + ' input, ' + r.tokens.outputTokens + ' output. Estimated cost (USD): ' +
+    'Tokens: ' + r.totalTokens + ' total, ' + r.tokens.inputTokens + ' input, ' + r.tokens.outputTokens + ' output. Estimated cost (USD): ' +
     (r.estimatedCost ?? 'n/a') + '.', '', 'Call latency: p50 ' + r.latency.p50 + ' ms, p95 ' + r.latency.p95 + ' ms.', '');
   for (const s of r.scenarios.filter((s) => s.status === 'llm_failed')) lines.push('- ' + s.id + ' — ' + s.error);
   if (r.sweep) {
