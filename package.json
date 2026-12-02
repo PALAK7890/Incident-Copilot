@@ -11,7 +11,8 @@
     "start": "node --env-file-if-exists=.env dist/src/server.js",
     "migrate": "node --env-file-if-exists=.env dist/src/migrate.js",
     "project:create": "node --env-file-if-exists=.env dist/src/create-project.js",
-    "test": "npm run build && node --env-file-if-exists=.env --test dist/test/*.test.js"
+    "test": "npm run build && npm run test:compiled",
+    "test:compiled": "node --env-file-if-exists=.env --test dist/test/*.test.js"
   },
   "dependencies": {
     "express": "^5.3.0",
