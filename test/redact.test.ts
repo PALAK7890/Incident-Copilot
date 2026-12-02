@@ -23,3 +23,8 @@ test('38: keeps ordinary exceptions unchanged', () => {
     assert.equal(redactSecrets(message), message);
   }
 });
+
+test('redacts bare project credentials in free text', () => {
+  const key = 'ic_' + 'a1'.repeat(32);
+  assert.equal(redactSecrets('received ' + key + ' from checkout'), 'received [REDACTED] from checkout');
+});
