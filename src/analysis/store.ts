@@ -1,3 +1,4 @@
+import { redactSecrets } from '../redact.js';
 import { inTransaction } from '../db.js';
 import type { Pool } from 'pg';
 import type { rankSuspects } from './scoring.js';
@@ -41,8 +42,12 @@ export async function saveSuspects(db: Pool, incidentId: string, suspects: Retur
       await client.query(
         'INSERT INTO suspects (incident_id, rank, commit_sha, score, message, author, committed_at, html_url, evidence) ' +
         'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-        [incidentId, suspect.rank, suspect.sha, suspect.score, suspect.message, suspect.author,
-          suspect.committedAt, suspect.htmlUrl, JSON.stringify(suspect.evidence)],
+        [incidentId, suspect.rank, suspect.sha, suspect.score, redactSecrets(suspect.message),
+          suspect.author === null ? null : redactSecrets(suspect.author),
+          suspect.committedAt, suspect.htmlUrl, JSON.stringify(suspect.evidence.map((item) => ({
+            ...item, function: redactSecrets(item.function), file: redactSecrets(item.file),
+            matchedRepoPath: redactSecrets(item.matchedRepoPath),
+          })))],
       );
     }
   });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { redactSecrets } from './redact.js';
+import { redactSecrets } from '../redact.js';
 
 const responseSchema = z.object({
   summary: z.string().min(1).max(1000),

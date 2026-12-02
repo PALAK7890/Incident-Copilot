@@ -1,7 +1,7 @@
 import type { AnalysisFrame } from '../analysis/scoring.js';
 import type { GitHubCommit } from '../github/types.js';
 import { truncatePatch, visibleNewLines } from './patch.js';
-import { redactSecrets } from './redact.js';
+import { redactSecrets } from '../redact.js';
 
 type PromptCandidate = Pick<GitHubCommit, 'sha' | 'message' | 'author' | 'committedAt'> & {
   deterministicScore: number;

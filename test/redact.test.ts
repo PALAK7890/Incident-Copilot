@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { redactSecrets } from '../src/llm/redact.js';
+import { redactSecrets } from '../src/redact.js';
 
 const examples = [
   [33, 'auth ghp_' + 'a'.repeat(36), 'auth [REDACTED]'],
