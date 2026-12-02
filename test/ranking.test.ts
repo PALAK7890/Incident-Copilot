@@ -148,6 +148,9 @@ test('model ranking pipeline with real postgresql and injected clients', {
     const old = await incident.inspect();
     assert.ok(old.suspects[0].llmReasoning);
     assert.equal((await incident.trigger()).status, 202);
+    const requeued = await incident.inspect();
+    assert.deepEqual(requeued.suspects.map(({ commitSha, finalScore }: ApiSuspect) => [commitSha, finalScore]),
+      [[a, null], [b, null]]);
     assert.equal(await incident.analyze(), incident.id);
     const pending = await incident.inspect();
     assert.equal(pending.llmStatus, 'pending');
