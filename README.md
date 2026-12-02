@@ -62,7 +62,7 @@ Set `GITHUB_TOKEN` in `.env` before starting the server to enable GitHub analysi
 | `ANALYSIS_MAX_COMMITS` | `30` | Maximum commits to inspect per incident (up to 100) |
 | `ANALYSIS_TOP_N` | `5` | Maximum number of suspects to keep |
 
-New incidents begin in `pending` status. The worker claims one pending incident at a time and fetches recent commits through the incident's first-seen time. If the latest event has a release, GitHub limits results to commits reachable from that ref. The worker fetches changed files and patches with at most five commit requests in flight.
+New incidents begin in `pending` status. The worker claims one pending incident at a time and fetches recent commits through the incident's first-seen time. If the latest event has a release, GitHub limits results to commits reachable from that ref. The worker reads paginated commit details, with at most five GitHub requests in flight.
 
 Incident detail includes `analysisStatus`, `analysisError`, `analyzedAt`, and a `suspects` array ordered by rank. Each suspect includes the commit metadata, score, and matching file and line evidence. A successful analysis with no matches returns an empty array. Reanalysis replaces the previous results on success. Failures expose short codes such as `no_github_repo` or `rate_limited`.
 
@@ -87,7 +87,9 @@ Set `LLM_API_KEY` in `.env` to enable model review. Without a key or any suspect
 | `LLM_MAX_SUSPECTS` | `5` | Number of deterministic suspects eligible for review |
 | `LLM_MAX_PROMPT_CHARS` | `24000` | Character limit for the initial system and user prompt combined |
 
-The prompt prioritizes matching files, truncates long patches, and drops lower-ranked candidates when necessary to fit the budget. Incident and repository text is placed inside escaped `<untrusted>` blocks. Common credential formats are redacted before sending the prompt. Model output is schema-validated, and unknown commit IDs and citations to files omitted from the prompt are discarded. An invalid structured reply gets one retry. Only normalized, validated results are cached and stored. On failure, the deterministic shortlist remains available and the API returns a short error code.
+Reanalysis immediately restores deterministic ordering while the worker refreshes the evidence. A worker renews its database claim every 20 seconds. If it stops renewing, another worker can reclaim the job after one minute. Only the current owner can write the outcome. A takeover can repeat an external API call if the original worker stopped after sending it. When upgrading from an earlier version, drain old worker processes before applying the lease migration.
+
+The prompt prioritizes matching files, truncates long patches, and drops lower-ranked candidates when necessary to fit the budget. Incident and repository text is placed inside escaped `<untrusted>` blocks. Common credential formats are redacted before sending the prompt. Model output is schema-validated, and unknown commit IDs and citations to files omitted from the prompt are discarded. Numbered citations must point to visible new-file lines in the supplied diff, including context and added lines. An invalid structured reply gets one retry. Only normalized, validated results are cached and stored. On failure, the deterministic shortlist remains available and the API returns a short error code.
 
 If a rerun produces the same prompt, the worker reuses the cached result and reapplies it to the new shortlist. Incident detail includes `llmStatus`, `llmError`, `llmSummary`, `llmRootCause`, and `rankedAt`. Each suspect includes `deterministicScore` (the existing `score`), `llmConfidence`, `finalScore`, `llmReasoning`, and `citations`. The final score is `0.4 × deterministic score + 0.6 × model confidence`, rounded to four decimals. Unmentioned commits receive zero model confidence. Equal final scores are ordered by higher deterministic score, then by newer commit time.
 
