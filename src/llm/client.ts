@@ -11,7 +11,7 @@ export interface LlmClient {
 }
 
 const content = z.object({
-  content: z.array(z.object({ type: z.string(), text: z.unknown() })),
+  content: z.array(z.object({ type: z.string(), text: z.unknown().optional() })),
 });
 
 export function createLlmClient(options: {
