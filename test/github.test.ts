@@ -74,3 +74,20 @@ test('24: validates repositories before calling fetch', async () => {
   }
   assert.equal(called, false);
 });
+
+test('collects later pages of changed files on the same commit endpoint', async () => {
+  const pages: string[] = [];
+  const client = new GitHubClient({ token: 'fixture', fetch: async (input) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin + url.pathname, 'https://api.github.com/repos/owner/repo/commits/abc');
+    const page = url.searchParams.get('page') ?? '1';
+    pages.push(page);
+    return Response.json({
+      sha: 'abc', commit: { message: 'Paged change' },
+      files: [{ filename: 'src/file-' + page + '.ts', status: 'modified' }],
+    }, { headers: page === '1' ? { link: '<https://api.github.com/repos/owner/repo/commits/abc?page=2>; rel="next"' } : {} });
+  } });
+  const commit = await client.getCommit(repo, 'abc');
+  assert.deepEqual(pages, ['1', '2']);
+  assert.deepEqual(commit.files.map(({ filename }) => filename), ['src/file-1.ts', 'src/file-2.ts']);
+});

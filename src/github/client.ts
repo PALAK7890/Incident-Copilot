@@ -37,21 +37,32 @@ export class GitHubClient implements GitHubSource {
         signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) throw GitHubError.fromResponse(response);
-      return schema.parse(await response.json());
+      return {
+        data: schema.parse(await response.json()),
+        hasNext: /;\s*rel="next"/.test(response.headers.get('link') ?? ''),
+      };
     } catch (error) {
       throw error instanceof GitHubError ? error : new GitHubError('http_error');
     }
   }
 
-  listCommits(repo: string, { sha, since, until, perPage }: CommitWindow) {
+  async listCommits(repo: string, { sha, since, until, perPage }: CommitWindow) {
     const query = new URLSearchParams({ since, until, per_page: String(perPage) });
     if (sha) query.set('sha', sha);
-    return this.request(repo, '', summaries, query);
+    return (await this.request(repo, '', summaries, query)).data;
   }
 
   async getCommit(repo: string, sha: string) {
     if (sha === '.' || sha === '..' || !sha) throw new GitHubError('http_error');
-    const result = await this.request(repo, '/' + encodeURIComponent(sha), detail);
+    const path = '/' + encodeURIComponent(sha);
+    const query = new URLSearchParams({ per_page: '100' });
+    let page = await this.request(repo, path, detail, query);
+    const result = page.data;
+    for (let number = 2; page.hasNext; number++) {
+      query.set('page', String(number));
+      page = await this.request(repo, path, detail, query);
+      result.files.push(...page.data.files);
+    }
     return {
       sha: result.sha,
       files: result.files,
