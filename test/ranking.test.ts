@@ -139,4 +139,47 @@ test('model ranking pipeline with real postgresql and injected clients', {
     assert.equal(calls, 0);
     assert.equal((await incident.inspect()).llmStatus, 'skipped');
   });
+
+  await t.test('75: reapplies cached judgments to a replaced shortlist', async () => {
+    const incident = await fixture();
+    let calls = 0;
+    const llm = { async complete() { calls++; return reply; } };
+    await incident.rank(llm);
+    const old = await incident.inspect();
+    assert.ok(old.suspects[0].llmReasoning);
+    assert.equal((await incident.trigger()).status, 202);
+    assert.equal(await incident.analyze(), incident.id);
+    const pending = await incident.inspect();
+    assert.equal(pending.llmStatus, 'pending');
+    assert.equal(pending.suspects[0].llmReasoning, null);
+    await incident.rank(llm);
+    const restored = await incident.inspect();
+    assert.equal(calls, 1);
+    assert.equal(restored.llmStatus, 'done');
+    assert.deepEqual(restored.suspects, old.suspects);
+  });
+
+  await t.test('76: concurrent workers claim a single ranking once', async () => {
+    const incident = await fixture();
+    let calls = 0;
+    const llm = { async complete() { calls++; return reply; } };
+    const claimed = await Promise.all([incident.rank(llm), incident.rank(llm)]);
+    assert.equal(claimed.filter((id) => id === incident.id).length, 1);
+    assert.equal(claimed.filter((id) => id === null).length, 1);
+    assert.equal(calls, 1);
+  });
+
+  await t.test('77: rerun resets ranking status and respects running jobs and project boundaries', async () => {
+    const incident = await fixture();
+    await incident.rank();
+    const otherKey = await project();
+    assert.equal((await incident.trigger(otherKey)).status, 404);
+    await db.query("UPDATE incidents SET llm_status = 'running' WHERE id = $1", [incident.id]);
+    assert.equal((await incident.trigger()).status, 409);
+    await db.query("UPDATE incidents SET llm_status = 'done' WHERE id = $1", [incident.id]);
+    assert.equal((await incident.trigger()).status, 202);
+    assert.equal((await incident.inspect()).llmStatus, 'pending');
+    await incident.analyze();
+    await incident.rank();
+  });
 });
