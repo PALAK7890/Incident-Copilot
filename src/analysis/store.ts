@@ -39,7 +39,8 @@ export async function saveSuspects(db: Pool, incidentId: string, suspects: Retur
       );
     }
     await client.query(
-      "UPDATE incidents SET analysis_status = 'done', analyzed_at = now(), analysis_error = NULL WHERE id = $1",
+      "UPDATE incidents SET analysis_status = 'done', analyzed_at = now(), analysis_error = NULL, " +
+      "llm_status = 'pending', llm_error = NULL, llm_summary = NULL, llm_root_cause = NULL, ranked_at = NULL WHERE id = $1",
       [incidentId],
     );
     await client.query('COMMIT');
