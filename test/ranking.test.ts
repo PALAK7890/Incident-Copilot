@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { analysisConfig } from '../src/analysis/config.js';
+import { runAnalysisOnce } from '../src/analysis/worker.js';
+import type { GitHubCommit, GitHubSource } from '../src/github/types.js';
+import type { LlmClient } from '../src/llm/client.js';
+import { LlmError } from '../src/llm/error.js';
+import { runRankingOnce } from '../src/ranking/worker.js';
+import { incidentFixture } from './support/incident-fixture.js';
+
+const config = analysisConfig({ ANALYSIS_POLL_MS: '0' });
+const a = 'a'.repeat(40);
+const b = 'b'.repeat(40);
+const file = (filename: string, patch = '@@ -8 +8 @@\n-old\n+changed') => ({ filename, status: 'modified', patch });
+const commits: GitHubCommit[] = [
+  { sha: a, files: [file('src/pay.ts'), file('src/cart.ts')], message: 'Update checkout',
+    author: 'Ada', committedAt: '2026-01-01T00:00:00Z', htmlUrl: null },
+  { sha: b, files: [file('src/pay.ts')], message: 'Update payment handling',
+    author: 'Ada', committedAt: '2026-01-02T00:00:00Z', htmlUrl: null },
+];
+const summary = 'Checkout hits an unchecked result.';
+const rootCause = 'Payment handling may dereference a missing result.';
+const reply = JSON.stringify({
+  summary, rootCause, suspects: [
+    { commitSha: a, confidence: 0.2, reasoning: 'The cart update is less plausible.', citations: [] },
+    { commitSha: b, confidence: 0.95, reasoning: 'The payment change affects result handling.',
+      citations: [{ file: 'src/pay.ts', line: 8 }] },
+  ],
+});
+const validLlm: LlmClient = { async complete() { return reply; } };
+
+interface ApiSuspect {
+  commitSha: string; rank: number; score: number; deterministicScore: number;
+  llmConfidence: number | null; finalScore: number | null; llmReasoning: string | null;
+  citations: { file: string; line?: number }[] | null;
+}
+
+test('model ranking pipeline with real postgresql and injected clients', {
+  skip: !process.env.DATABASE_URL && 'Set DATABASE_URL and run the migration to test ranking',
+}, async (t) => {
+  const { db, project, request, detail } = await incidentFixture(t);
+  const source = (entries: GitHubCommit[]): GitHubSource => ({
+    async listCommits() { return entries; },
+    async getCommit(_repo, sha) {
+      const entry = entries.find((commit) => commit.sha === sha);
+      assert.ok(entry);
+      return entry;
+    },
+  });
+
+  async function fixture(entries = commits) {
+    const key = await project();
+    const response = await request('/events', key, 'POST', {
+      message: 'Checkout failed',
+      stackTrace: 'TypeError: Checkout failed\n at pay (src/pay.js:42:7)\n at cart (src/cart.js:42:7)',
+    });
+    assert.equal(response.status, 201);
+    const { incidentId: id } = await response.json() as { incidentId: string };
+    const github = source(entries);
+    const analyze = () => runAnalysisOnce({ db, github, config });
+    assert.equal(await analyze(), id);
+    return {
+      id, key, analyze, inspect: () => detail(key, id),
+      trigger: (caller = key) => request('/incidents/' + id + '/analyze', caller, 'POST'),
+      rank: (llm: LlmClient | null = validLlm) => runRankingOnce({ db, github, llm, config }),
+    };
+  }
+
+  await t.test('69: promotes the strongest model suspect and shows evidence in the api', async () => {
+    const incident = await fixture();
+    const before = await incident.inspect();
+    assert.deepEqual(before.suspects.map(({ commitSha, score }: ApiSuspect) => [commitSha, score]), [[a, 0.6], [b, 0.4]]);
+    assert.equal(await incident.rank(), incident.id);
+    const after = await incident.inspect();
+    assert.equal(after.llmStatus, 'done');
+    assert.equal(after.llmSummary, summary);
+    assert.equal(after.llmRootCause, rootCause);
+    assert.equal(after.llmError, null);
+    assert.ok(after.rankedAt);
+    assert.deepEqual(after.suspects.map(({ commitSha, rank, finalScore }: ApiSuspect) => [commitSha, rank, finalScore]),
+      [[b, 1, 0.73], [a, 2, 0.36]]);
+    assert.deepEqual(after.suspects[0].citations, [{ file: 'src/pay.ts', line: 8 }]);
+    assert.equal(after.suspects[0].llmReasoning, 'The payment change affects result handling.');
+  });
+
+  await t.test('70: retries invalid json once with the same system and a correction', async () => {
+    const incident = await fixture();
+    const prompts: Parameters<LlmClient['complete']>[0][] = [];
+    await incident.rank({ async complete(prompt) { prompts.push(prompt); return prompts.length === 1 ? '{broken}' : reply; } });
+    assert.equal((await incident.inspect()).llmStatus, 'done');
+    assert.equal(prompts.length, 2);
+    assert.equal(prompts[0]?.system, prompts[1]?.system);
+    assert.equal(prompts[1]?.user, prompts[0]?.user +
+      '\n\nYour previous reply was invalid (invalid_json). Reply with ONLY the JSON object.');
+  });
+
+  await t.test('71: repeated invalid replies leave every deterministic field intact', async () => {
+    const incident = await fixture();
+    const before = await incident.inspect();
+    let calls = 0;
+    await incident.rank({ async complete() { calls++; return 'not json'; } });
+    const after = await incident.inspect();
+    assert.equal(calls, 2);
+    assert.equal(after.llmStatus, 'failed');
+    assert.equal(after.llmError, 'invalid_response');
+    assert.deepEqual(after.suspects, before.suspects);
+    assert.ok(after.suspects.every(({ llmConfidence, llmReasoning, citations, finalScore }: ApiSuspect) =>
+      [llmConfidence, llmReasoning, citations, finalScore].every((field) => field === null)));
+  });
+
+  await t.test('72: stores a safe rate limit code without the key', async () => {
+    const incident = await fixture();
+    const apiKey = 'test-key-that-must-not-be-stored';
+    await incident.rank({ async complete() {
+      const error = new LlmError('rate_limited');
+      error.message = apiKey;
+      throw error;
+    } });
+    const result = await incident.inspect();
+    assert.equal(result.llmStatus, 'failed');
+    assert.equal(result.llmError, 'rate_limited');
+    const stored = await db.query('SELECT * FROM incidents WHERE id = $1', [incident.id]);
+    assert.ok(!JSON.stringify([result, stored.rows]).includes(apiKey));
+  });
+
+  await t.test('73: skips ranking without a configured model client', async () => {
+    const incident = await fixture();
+    const before = await incident.inspect();
+    await incident.rank(null);
+    const result = await incident.inspect();
+    assert.equal(result.llmStatus, 'skipped');
+    assert.deepEqual(result.suspects, before.suspects);
+  });
+
+  await t.test('74: skips an empty shortlist without calling the model', async () => {
+    const incident = await fixture([]);
+    let calls = 0;
+    await incident.rank({ async complete() { calls++; return reply; } });
+    assert.equal(calls, 0);
+    assert.equal((await incident.inspect()).llmStatus, 'skipped');
+  });
+});
