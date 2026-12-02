@@ -1,3 +1,5 @@
+import type { LlmClient } from '../llm/client.js';
+import { runRankingOnce } from '../ranking/worker.js';
 import { analysisConfig } from './config.js';
 import { analyzeIncident, type AnalysisDeps } from './service.js';
 import { claimNextIncident } from './state.js';
@@ -15,7 +17,7 @@ export async function runAnalysisOnce(deps: AnalysisDeps) {
   return incident.id;
 }
 
-export function startWorker(deps: AnalysisDeps) {
+export function startWorker(deps: AnalysisDeps & { llm?: LlmClient | null }) {
   const config = deps.config ?? analysisConfig();
   if (config.pollMs === 0) return async () => {};
 
@@ -23,8 +25,9 @@ export function startWorker(deps: AnalysisDeps) {
   const timer = setInterval(() => {
     if (active) return;
     active = runAnalysisOnce({ ...deps, config })
-      .then(() => {})
       .catch(() => console.error('Incident analysis worker failed'))
+      .then(async () => { await runRankingOnce({ ...deps, config, llm: deps.llm ?? null }); })
+      .catch(() => console.error('Incident ranking worker failed'))
       .finally(() => { active = undefined; });
   }, config.pollMs);
 
