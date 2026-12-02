@@ -28,7 +28,7 @@ test('61: sends the expected messages api request', async () => {
 
 test('62: joins text blocks and ignores nontext blocks', async () => {
   const llm = client(async () => Response.json({ content: [
-    { type: 'text', text: 'one' }, { type: 'tool_use', text: 'ignored' }, { type: 'text', text: 'two' },
+    { type: 'text', text: 'one' }, { type: 'tool_use', text: { ignored: true } }, { type: 'text', text: 'two' },
   ] }));
   assert.equal(await llm.complete(prompt), 'one\ntwo');
 });
@@ -64,4 +64,6 @@ test('67: keeps the key out of errors for malformed bodies or transport failures
   await assert.rejects(invalid.complete(prompt), { message: 'http_error' });
   const broken = client(async () => { throw new TypeError(apiKey); });
   await assert.rejects(broken.complete(prompt), { message: 'http_error' });
+  const echoed = client(async () => Response.json({ content: [{ type: 'text', text: 'echo ' + apiKey }] }));
+  assert.equal(await echoed.complete(prompt), 'echo [REDACTED]');
 });

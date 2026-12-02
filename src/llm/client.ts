@@ -11,7 +11,7 @@ export interface LlmClient {
 }
 
 const content = z.object({
-  content: z.array(z.object({ type: z.string(), text: z.string().optional() })),
+  content: z.array(z.object({ type: z.string(), text: z.unknown() })),
 });
 
 export function createLlmClient(options: {
@@ -37,10 +37,11 @@ export function createLlmClient(options: {
         if (!response.ok) throw LlmError.fromStatus(response.status);
 
         const data = content.parse(await response.json());
-        const text = data.content.filter((block) => block.type === 'text' && block.text !== undefined)
-          .map((block) => block.text).join('\n');
+        const text = data.content.flatMap((block) =>
+          block.type === 'text' && typeof block.text === 'string' ? [block.text] : [],
+        ).join('\n');
         if (!text.trim()) throw new LlmError('empty_response');
-        return text;
+        return options.apiKey ? text.replaceAll(options.apiKey, '[REDACTED]') : text;
       } catch (error) {
         if (error instanceof LlmError) throw new LlmError(error.code);
         if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
