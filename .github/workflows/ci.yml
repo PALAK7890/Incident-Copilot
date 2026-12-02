@@ -36,3 +36,12 @@ jobs:
       - run: npm run build
       - run: npm run migrate
       - run: npm run test:compiled
+      - run: npm run eval:ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deterministic-evaluation
+          path: |
+            eval/report.md
+            eval/report.json
+          if-no-files-found: warn

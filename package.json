@@ -12,7 +12,9 @@
     "migrate": "node --env-file-if-exists=.env dist/src/migrate.js",
     "project:create": "node --env-file-if-exists=.env dist/src/create-project.js",
     "test": "npm run build && npm run test:compiled",
-    "test:compiled": "node --env-file-if-exists=.env --test dist/test/*.test.js"
+    "test:compiled": "node --env-file-if-exists=.env --test dist/test/*.test.js",
+    "eval": "node --env-file-if-exists=.env dist/src/eval/cli.js",
+    "eval:ci": "npm run eval -- --mode=deterministic --min-top3=0.78 --out=eval/report.md"
   },
   "dependencies": {
     "express": "^5.3.0",
