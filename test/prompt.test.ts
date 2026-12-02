@@ -52,3 +52,31 @@ test('43: redacts secrets in messages, authors, patches, and incident context', 
   for (const secret of ['hunter2', 'abc.def-123', githubToken, modelToken]) assert.ok(!user.includes(secret));
   assert.equal(user.match(/\[REDACTED\]/g)?.length, 4);
 });
+
+test('44: preserves shortlist order when everything fits', () => {
+  const candidates = ['a', 'b', 'c'].map((id) => candidate(id.repeat(40)));
+  assert.deepEqual(prompt({ candidates }).includedShas, candidates.map(({ sha }) => sha));
+});
+
+test('45: shrinks patches before dropping the lowest ranked candidates', () => {
+  const candidates = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+    ...candidate(id.repeat(40)),
+    files: Array.from({ length: 5 }, (_, i) => ({
+      filename: 'src/file-' + i + '.ts', matched: true, patch: 'x'.repeat(5000),
+    })),
+  }));
+  const { system, user, includedShas } = buildPrompt(input({ candidates }), { maxChars: 6000 });
+  assert.ok(system.length + user.length <= 6000);
+  assert.ok(includedShas.length > 0 && includedShas.length < candidates.length);
+  assert.deepEqual(includedShas, candidates.slice(0, includedShas.length).map(({ sha }) => sha));
+  assert.match(user, /\[truncated 4800 chars\]/);
+});
+
+test('46: includes six files with matched files first and other paths sorted', () => {
+  const commit = candidate('d'.repeat(40));
+  commit.files = ['z', 'x', 'b', 'a', 'c', 'y', 'e', 'd'].map((filename) => ({
+    filename, matched: ['z', 'y'].includes(filename),
+  }));
+  assert.deepEqual([...prompt({ candidates: [commit] }).user.matchAll(/File: (\w+)/g)].map((match) => match[1]),
+    ['z', 'y', 'a', 'b', 'c', 'd']);
+});
