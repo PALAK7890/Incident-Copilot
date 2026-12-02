@@ -1,9 +1,17 @@
 import { z } from 'zod';
 
+const integerSetting = (fallback: number, max = Number.MAX_SAFE_INTEGER) =>
+  z.coerce.number().int().min(1).max(max).catch(fallback);
+
 const configSchema = z.object({
   ANALYSIS_POLL_MS: z.coerce.number().int().min(0).max(2_147_483_647).default(5000),
   ANALYSIS_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(36500).default(7),
   ANALYSIS_MAX_COMMITS: z.coerce.number().int().min(1).max(100).default(30),
+  LLM_MODEL: z.string().trim().min(1).catch('claude-sonnet-5-5'),
+  LLM_TIMEOUT_MS: integerSetting(30000, 2_147_483_647),
+  LLM_MAX_TOKENS: integerSetting(1500),
+  LLM_MAX_SUSPECTS: integerSetting(5, 2_147_483_647),
+  LLM_MAX_PROMPT_CHARS: integerSetting(24000),
   ANALYSIS_TOP_N: z.coerce.number().int().min(1).default(5),
 });
 
@@ -14,5 +22,12 @@ export function analysisConfig(env: NodeJS.ProcessEnv = process.env) {
     lookbackDays: values.ANALYSIS_LOOKBACK_DAYS,
     maxCommits: values.ANALYSIS_MAX_COMMITS,
     topN: values.ANALYSIS_TOP_N,
+    llm: {
+      model: values.LLM_MODEL,
+      timeoutMs: values.LLM_TIMEOUT_MS,
+      maxTokens: values.LLM_MAX_TOKENS,
+      maxSuspects: values.LLM_MAX_SUSPECTS,
+      maxPromptChars: values.LLM_MAX_PROMPT_CHARS,
+    },
   };
 }
