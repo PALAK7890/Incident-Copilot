@@ -1,0 +1,67 @@
+{
+  "id": "11-midnight",
+  "title": "Daily rollup crosses the billing date",
+  "tag": "easy",
+  "bugClass": "timezone boundary",
+  "incident": {
+    "title": "Daily rollup crosses the billing date",
+    "errorType": "DateRangeError",
+    "message": "Settlement day differs from billing day"
+  },
+  "stack": "DateRangeError: Settlement day differs from billing day\n    at billingDay (/srv/src/calendar.ts:46:11)",
+  "expectedCulprit": "b28c6f95c2e1bc596ce6d3f6ddd029a1b19f9fa2",
+  "commits": [
+    {
+      "sha": "840823656a9ce086477cf35adff0da3fe08ccced",
+      "message": "Shorten rollup batch interval",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/jobs.ts",
+          "status": "modified",
+          "patch": "@@ -26,1 +26,1 @@\n-every(60);\n+every(30);"
+        }
+      ]
+    },
+    {
+      "sha": "a163af1b9c2787d24c19cd43d5bfb5130d39eeed",
+      "message": "Use iso dates in exports",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/export.ts",
+          "status": "modified",
+          "patch": "@@ -63,1 +63,1 @@\n-return date.toString();\n+return date.toISOString();"
+        }
+      ]
+    },
+    {
+      "sha": "b28c6f95c2e1bc596ce6d3f6ddd029a1b19f9fa2",
+      "message": "Simplify billing day extraction",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/calendar.ts",
+          "status": "modified",
+          "patch": "@@ -46,1 +46,1 @@\n-return inZone(date, account.zone).day;\n+return date.getUTCDate();"
+        }
+      ]
+    },
+    {
+      "sha": "c41c2a18ac847dd159e76d6c8c27c626cdd92585",
+      "message": "Cache calendar labels",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/calendar.ts",
+          "status": "modified",
+          "patch": "@@ -73,1 +73,1 @@\n-return render(month);\n+return cached(month, render);"
+        }
+      ]
+    }
+  ]
+}

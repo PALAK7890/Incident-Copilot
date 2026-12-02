@@ -1,0 +1,67 @@
+{
+  "id": "02-pagination",
+  "title": "Catalog cursor advances beyond the last row",
+  "tag": "easy",
+  "bugClass": "pagination boundary",
+  "incident": {
+    "title": "Catalog cursor advances beyond the last row",
+    "errorType": "RangeError",
+    "message": "cursor index exceeds page size"
+  },
+  "stack": "RangeError: cursor index exceeds page size\n    at nextCursor (/srv/src/catalog.ts:63:11)",
+  "expectedCulprit": "8e5df207b44ea6bf22415c47c01f28f62e8300a7",
+  "commits": [
+    {
+      "sha": "1eacda34abf1ef20e6581393cd6aba4121221f0b",
+      "message": "Include cursor in trace attributes",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/trace.ts",
+          "status": "modified",
+          "patch": "@@ -19,1 +19,1 @@\n-trace.set(\"page\", page);\n+trace.set(\"cursor\", cursor);"
+        }
+      ]
+    },
+    {
+      "sha": "42b444d0e0d9e2add0580f15138e60b50fdd76bd",
+      "message": "Use stable catalog ordering",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/catalog.ts",
+          "status": "modified",
+          "patch": "@@ -15,1 +15,1 @@\n-return orderBy(\"name\");\n+return orderBy(\"name\", \"id\");"
+        }
+      ]
+    },
+    {
+      "sha": "8e5df207b44ea6bf22415c47c01f28f62e8300a7",
+      "message": "Derive cursor from the page boundary",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/catalog.ts",
+          "status": "modified",
+          "patch": "@@ -63,1 +63,1 @@\n-return cursorAt(rows, rows.length - 1);\n+return cursorAt(rows, rows.length);"
+        }
+      ]
+    },
+    {
+      "sha": "a2268f8d15755d0a67b2f7be59d60569fa1f1b0b",
+      "message": "Cache catalog counts longer",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/cache.ts",
+          "status": "modified",
+          "patch": "@@ -32,1 +32,1 @@\n-const ttl = 10;\n+const ttl = 20;"
+        }
+      ]
+    }
+  ]
+}

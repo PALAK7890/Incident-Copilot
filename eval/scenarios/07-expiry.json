@@ -1,0 +1,67 @@
+{
+  "id": "07-expiry",
+  "title": "Fresh sessions immediately expire",
+  "tag": "easy",
+  "bugClass": "same-file decoy",
+  "incident": {
+    "title": "Fresh sessions immediately expire",
+    "errorType": "SessionError",
+    "message": "Issued session has expired"
+  },
+  "stack": "SessionError: Issued session has expired\n    at expiresAt (/srv/src/session.ts:58:11)",
+  "expectedCulprit": "a5e1259880705b97f8b31b8b06ccdde14189da42",
+  "commits": [
+    {
+      "sha": "384d4eacb8a02d668dee54476ac96e74dd92c153",
+      "message": "Rename session count metric",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/session-metrics.ts",
+          "status": "modified",
+          "patch": "@@ -16,1 +16,1 @@\n-count(\"opens\");\n+count(\"sessions.open\");"
+        }
+      ]
+    },
+    {
+      "sha": "870fe024d4d3aa904d5d3c9a91401c9867276363",
+      "message": "Normalize display name in session records",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/session.ts",
+          "status": "modified",
+          "patch": "@@ -18,1 +18,1 @@\n-name: user.name,\n+name: user.name.trim(),"
+        }
+      ]
+    },
+    {
+      "sha": "a5e1259880705b97f8b31b8b06ccdde14189da42",
+      "message": "Use seconds when calculating session expiry",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/session.ts",
+          "status": "modified",
+          "patch": "@@ -58,1 +58,1 @@\n-return issuedMs + ttlSeconds * 1000;\n+return issuedMs + ttlSeconds;"
+        }
+      ]
+    },
+    {
+      "sha": "e46f9a512d4d8c499f21c9f96d82b3fd4053cad6",
+      "message": "Sort active sessions by issue time",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/dashboard.ts",
+          "status": "modified",
+          "patch": "@@ -63,1 +63,1 @@\n-return sessions;\n+return sessions.toSorted(byIssued);"
+        }
+      ]
+    }
+  ]
+}

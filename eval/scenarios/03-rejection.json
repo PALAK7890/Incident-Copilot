@@ -1,0 +1,67 @@
+{
+  "id": "03-rejection",
+  "title": "Refund handler emits an unhandled rejection",
+  "tag": "easy",
+  "bugClass": "missing await",
+  "incident": {
+    "title": "Refund handler emits an unhandled rejection",
+    "errorType": "Error",
+    "message": "Unhandled rejection while finalizing refund"
+  },
+  "stack": "Error: Unhandled rejection while finalizing refund\n    at refund (/srv/src/refund.ts:35:11)",
+  "expectedCulprit": "ba0c50c44fc9cc6fcda439d0daa3992f297760c9",
+  "commits": [
+    {
+      "sha": "0fa6636ee5f1e83fcf34c8f6119642896b1a4972",
+      "message": "Include ledger region in logs",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/ledger/log.ts",
+          "status": "modified",
+          "patch": "@@ -20,1 +20,1 @@\n-log(entry.id);\n+log(entry.id, region);"
+        }
+      ]
+    },
+    {
+      "sha": "32eaa1e70b76c1a00346663eb856efb7100fe1c4",
+      "message": "Standardize refund memo",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/refund.ts",
+          "status": "modified",
+          "patch": "@@ -84,1 +84,1 @@\n-return \"Refund\";\n+return \"Order refund\";"
+        }
+      ]
+    },
+    {
+      "sha": "ba0c50c44fc9cc6fcda439d0daa3992f297760c9",
+      "message": "Dispatch ledger writes from refund handler",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/refund.ts",
+          "status": "modified",
+          "patch": "@@ -35,1 +35,1 @@\n-await ledger.reverse(entry);\n+ledger.reverse(entry);"
+        }
+      ]
+    },
+    {
+      "sha": "e9163bf23f784e9795c06c8d160656a5236f1f8e",
+      "message": "Skip zero fee receipts",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/receipt.ts",
+          "status": "modified",
+          "patch": "@@ -12,1 +12,1 @@\n-emit(fee);\n+if (fee) emit(fee);"
+        }
+      ]
+    }
+  ]
+}

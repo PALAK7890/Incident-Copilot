@@ -1,0 +1,67 @@
+{
+  "id": "04-timeout",
+  "title": "Preview generation expires during normal loads",
+  "tag": "hard",
+  "bugClass": "default configuration",
+  "incident": {
+    "title": "Preview generation expires during normal loads",
+    "errorType": "TimeoutError",
+    "message": "Preview exceeded its configured deadline"
+  },
+  "stack": "TimeoutError: Preview exceeded its configured deadline\n    at runPreview (/srv/src/preview.ts:77:11)",
+  "expectedCulprit": "51a37d0272d786dd5d6f49b6aba5012a48f57993",
+  "commits": [
+    {
+      "sha": "2cb323d32cfd5c573358a7fc7d55c092cfe58719",
+      "message": "Record queue age",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/queue.ts",
+          "status": "modified",
+          "patch": "@@ -33,1 +33,1 @@\n-metrics.count(job.type);\n+metrics.observe(\"age\", age);"
+        }
+      ]
+    },
+    {
+      "sha": "51a37d0272d786dd5d6f49b6aba5012a48f57993",
+      "message": "Reduce synchronous worker deadline",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "config/defaults.ts",
+          "status": "modified",
+          "patch": "@@ -9,1 +9,1 @@\n-previewTimeoutMs: 30000,\n+previewTimeoutMs: 300,"
+        }
+      ]
+    },
+    {
+      "sha": "c280152fa7c6a141cfa213a6590a6344a452de88",
+      "message": "Include preview id on timeouts",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/preview.ts",
+          "status": "modified",
+          "patch": "@@ -77,1 +77,1 @@\n-throw new TimeoutError(message);\n+throw new TimeoutError(message, { previewId });"
+        }
+      ]
+    },
+    {
+      "sha": "cb92dc17882c964dea1969f4a1759a601453a096",
+      "message": "Refine the preview cache key",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/preview.ts",
+          "status": "modified",
+          "patch": "@@ -15,1 +15,1 @@\n-return file.id;\n+return file.id + file.version;"
+        }
+      ]
+    }
+  ]
+}

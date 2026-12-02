@@ -1,0 +1,97 @@
+{
+  "id": "08-routing",
+  "title": "Batch rollout drops priority orders",
+  "tag": "easy",
+  "bugClass": "multi-file rollout",
+  "incident": {
+    "title": "Batch rollout drops priority orders",
+    "errorType": "RoutingError",
+    "message": "No queue for expedited order"
+  },
+  "stack": "RoutingError: No queue for expedited order\n    at enqueue (/srv/src/router.ts:91:11)",
+  "expectedCulprit": "4d6534a632c778031bab24d32c29c5f161e902ad",
+  "commits": [
+    {
+      "sha": "4d6534a632c778031bab24d32c29c5f161e902ad",
+      "message": "Roll out the new queue names",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/router.ts",
+          "status": "modified",
+          "patch": "@@ -91,1 +91,1 @@\n-return queues[order.priority].push(order);\n+return queues[order.kind].push(order);"
+        },
+        {
+          "filename": "src/producer.ts",
+          "status": "modified",
+          "patch": "@@ -8,1 +8,1 @@\n-const queue = \"orders\";\n+const queue = \"orders-v2\";"
+        },
+        {
+          "filename": "src/consumer.ts",
+          "status": "modified",
+          "patch": "@@ -8,1 +8,1 @@\n-const queue = \"orders\";\n+const queue = \"orders-v2\";"
+        },
+        {
+          "filename": "src/health.ts",
+          "status": "modified",
+          "patch": "@@ -8,1 +8,1 @@\n-const queue = \"orders\";\n+const queue = \"orders-v2\";"
+        },
+        {
+          "filename": "src/metrics.ts",
+          "status": "modified",
+          "patch": "@@ -8,1 +8,1 @@\n-const queue = \"orders\";\n+const queue = \"orders-v2\";"
+        },
+        {
+          "filename": "src/scheduler.ts",
+          "status": "modified",
+          "patch": "@@ -8,1 +8,1 @@\n-const queue = \"orders\";\n+const queue = \"orders-v2\";"
+        },
+        {
+          "filename": "src/retention.ts",
+          "status": "modified",
+          "patch": "@@ -8,1 +8,1 @@\n-const queue = \"orders\";\n+const queue = \"orders-v2\";"
+        }
+      ]
+    },
+    {
+      "sha": "adda351b766fdf3d87d22f3e0ef84bd42394b7dc",
+      "message": "Preserve priority during export",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/export.ts",
+          "status": "modified",
+          "patch": "@@ -43,1 +43,1 @@\n-return { id };\n+return { id, priority };"
+        }
+      ]
+    },
+    {
+      "sha": "c047424c05356cac2b7158a69c765e24c82ef871",
+      "message": "Reduce retry delay",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/retry.ts",
+          "status": "modified",
+          "patch": "@@ -30,1 +30,1 @@\n-sleep(500);\n+sleep(250);"
+        }
+      ]
+    },
+    {
+      "sha": "cd32e949c8db7c552c34a592f82a072e6101906b",
+      "message": "Log routing region",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/router.ts",
+          "status": "modified",
+          "patch": "@@ -22,1 +22,1 @@\n-log(route);\n+log(route, region);"
+        }
+      ]
+    }
+  ]
+}

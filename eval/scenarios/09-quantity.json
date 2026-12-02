@@ -1,0 +1,67 @@
+{
+  "id": "09-quantity",
+  "title": "Valid string quantities fail validation",
+  "tag": "easy",
+  "bugClass": "numeric coercion",
+  "incident": {
+    "title": "Valid string quantities fail validation",
+    "errorType": "ValidationError",
+    "message": "Quantity must be a positive integer"
+  },
+  "stack": "ValidationError: Quantity must be a positive integer\n    at validate (/srv/src/quantity.ts:23:11)",
+  "expectedCulprit": "6f267adec49e6387bb61da6076be1a412ba4ebc5",
+  "commits": [
+    {
+      "sha": "32189e9764fb5071489a0d4a48c291ed9b58f61e",
+      "message": "Normalize product ids",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/product.ts",
+          "status": "modified",
+          "patch": "@@ -13,1 +13,1 @@\n-return id;\n+return String(id);"
+        }
+      ]
+    },
+    {
+      "sha": "402c44808df35bc05ebb6de06261ca97a67deacf",
+      "message": "Allow bulk export",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/export.ts",
+          "status": "modified",
+          "patch": "@@ -24,1 +24,1 @@\n-const limit = 100;\n+const limit = 500;"
+        }
+      ]
+    },
+    {
+      "sha": "6f267adec49e6387bb61da6076be1a412ba4ebc5",
+      "message": "Validate quantity before conversion",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/quantity.ts",
+          "status": "modified",
+          "patch": "@@ -23,1 +23,1 @@\n-if (!Number.isInteger(Number(value))) reject();\n+if (!Number.isInteger(value)) reject();"
+        }
+      ]
+    },
+    {
+      "sha": "8b4fcdbd6574f79874855a2d9acc0941a2dd49d0",
+      "message": "Adjust rejected quantity message",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/quantity.ts",
+          "status": "modified",
+          "patch": "@@ -71,1 +71,1 @@\n-throw Error(\"invalid\");\n+throw Error(\"invalid quantity\");"
+        }
+      ]
+    }
+  ]
+}

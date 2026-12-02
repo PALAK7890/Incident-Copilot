@@ -1,0 +1,67 @@
+{
+  "id": "10-parser",
+  "title": "Parser rejects hyphenated invoice references",
+  "tag": "easy",
+  "bugClass": "regex regression",
+  "incident": {
+    "title": "Parser rejects hyphenated invoice references",
+    "errorType": "ParseError",
+    "message": "Malformed reference INV-AB-19"
+  },
+  "stack": "ParseError: Malformed reference INV-AB-19\n    at parseRef (/srv/src/parser.ts:32:11)",
+  "expectedCulprit": "8a8d8d7e61365c44ee950604d90324199bb0ffce",
+  "commits": [
+    {
+      "sha": "05358684af7659a539823544747eddc161791f0e",
+      "message": "Change display separator",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/format.ts",
+          "status": "modified",
+          "patch": "@@ -72,1 +72,1 @@\n-return parts.join(\" \");\n+return parts.join(\" / \");"
+        }
+      ]
+    },
+    {
+      "sha": "8a8d8d7e61365c44ee950604d90324199bb0ffce",
+      "message": "Tighten the invoice reference pattern",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/parser.ts",
+          "status": "modified",
+          "patch": "@@ -32,1 +32,1 @@\n-const valid = /^INV-[A-Z0-9-]+$/;\n+const valid = /^INV-[A-Z0-9]+$/;"
+        }
+      ]
+    },
+    {
+      "sha": "95a2ec34169d2bc481af7cc0ef6e487614232893",
+      "message": "Trim trailing whitespace",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/parser.ts",
+          "status": "modified",
+          "patch": "@@ -8,1 +8,1 @@\n-return input;\n+return input.trimEnd();"
+        }
+      ]
+    },
+    {
+      "sha": "a0971f4c0e0ac39c482d5664360b355debe3f591",
+      "message": "Log unmatched references",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/log.ts",
+          "status": "modified",
+          "patch": "@@ -55,1 +55,1 @@\n-logger.warn(message);\n+logger.warn(message, { ref });"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "06-refactor",
+  "title": "Moved invoice formatter loses currency",
+  "tag": "easy",
+  "bugClass": "moved function",
+  "incident": {
+    "title": "Moved invoice formatter loses currency",
+    "errorType": "TypeError",
+    "message": "Unknown currency undefined"
+  },
+  "stack": "TypeError: Unknown currency undefined\n    at formatTotal (/srv/dist/invoice/format.js:12:11)",
+  "expectedCulprit": "d66da36c504266a640fa998b317aa7a85a302cb1",
+  "commits": [
+    {
+      "sha": "278c459e081633e86b763727d30369d20dc7864f",
+      "message": "Use compact date formatting",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/invoice.ts",
+          "status": "modified",
+          "patch": "@@ -19,1 +19,1 @@\n-return date.toString();\n+return date.toISOString();"
+        }
+      ]
+    },
+    {
+      "sha": "2b8585113c422032d1590d97a4af7ea659302ba3",
+      "message": "Normalize currency labels",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/currency.ts",
+          "status": "modified",
+          "patch": "@@ -37,1 +37,1 @@\n-return code;\n+return code.toUpperCase();"
+        }
+      ]
+    },
+    {
+      "sha": "76c8b684a3f0ebb028d4a0ae229904663b6bfcb9",
+      "message": "Tune pdf margin",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/pdf.ts",
+          "status": "modified",
+          "patch": "@@ -8,1 +8,1 @@\n-margin: 12,\n+margin: 10,"
+        }
+      ]
+    },
+    {
+      "sha": "d66da36c504266a640fa998b317aa7a85a302cb1",
+      "message": "Extract invoice formatting into a module",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/invoice/format.ts",
+          "status": "added",
+          "patch": "@@ -0,0 +1,12 @@\n+import { money } from \"../money\";\n+\n+interface Invoice {\n+  total: number;\n+  currencyCode: string;\n+  currency?: string;\n+}\n+\n+export function formatTotal(invoice: Invoice) {\n+  const total = invoice.total;\n+  const unit = invoice.currency;\n+  return money(total, unit); }"
+        },
+        {
+          "filename": "src/invoice.ts",
+          "status": "modified",
+          "patch": "@@ -54,1 +54,1 @@\n-return money(invoice.total, invoice.currencyCode);\n+return formatTotal(invoice);"
+        }
+      ]
+    }
+  ]
+}

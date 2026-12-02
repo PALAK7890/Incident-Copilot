@@ -1,0 +1,67 @@
+{
+  "id": "01-profile",
+  "title": "Profile card fails for guest users",
+  "tag": "easy",
+  "bugClass": "optional field rename",
+  "incident": {
+    "title": "Profile card fails for guest users",
+    "errorType": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'name')"
+  },
+  "stack": "TypeError: Cannot read properties of undefined (reading 'name')\n    at displayName (/srv/src/profile.ts:42:11)",
+  "expectedCulprit": "0ec277aa7162a93ee7fe727a43419ed9e0325ad7",
+  "commits": [
+    {
+      "sha": "0ec277aa7162a93ee7fe727a43419ed9e0325ad7",
+      "message": "Read the renamed profile field",
+      "author": "A. Liu",
+      "committedAt": "2026-04-09T08:00:00Z",
+      "files": [
+        {
+          "filename": "src/profile.ts",
+          "status": "modified",
+          "patch": "@@ -42,1 +42,1 @@\n-return user.contact?.name ?? user.handle;\n+return user.profile.name ?? user.handle;"
+        }
+      ]
+    },
+    {
+      "sha": "7e53728017ce36a721dc8135f1033e5b39e7eecb",
+      "message": "Align guest avatar dimensions",
+      "author": "T. Cole",
+      "committedAt": "2026-04-08T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/avatar.ts",
+          "status": "modified",
+          "patch": "@@ -24,1 +24,1 @@\n-const size = 32;\n+const size = 40;"
+        }
+      ]
+    },
+    {
+      "sha": "c55a55fd57be53ea08f86d7c4d15f383340092f6",
+      "message": "Use locale when sorting cards",
+      "author": "S. Neri",
+      "committedAt": "2026-04-08T00:00:00Z",
+      "files": [
+        {
+          "filename": "src/profile.ts",
+          "status": "modified",
+          "patch": "@@ -90,1 +90,1 @@\n-return a.id - b.id;\n+return a.handle.localeCompare(b.handle);"
+        }
+      ]
+    },
+    {
+      "sha": "d33e401e6ed6916dbc1527101ae7fd7222d8b715",
+      "message": "Trim imported handles",
+      "author": "J. Mills",
+      "committedAt": "2026-04-09T20:00:00Z",
+      "files": [
+        {
+          "filename": "src/import.ts",
+          "status": "modified",
+          "patch": "@@ -13,1 +13,1 @@\n-return raw.handle;\n+return raw.handle.trim();"
+        }
+      ]
+    }
+  ]
+}
