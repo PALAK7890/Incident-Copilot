@@ -1,3 +1,4 @@
+import { inTransaction } from '../db.js';
 import type { Pool } from 'pg';
 import type { scoreCommit } from '../analysis/scoring.js';
 import type { LlmResult } from '../llm/response.js';
@@ -27,10 +28,7 @@ export async function loadRankingInput(db: Pool, incidentId: string) {
 export async function saveRanking(
   db: Pool, incidentId: string, suspects: Parameters<typeof rankFinal>[0], hash: string, result: LlmResult,
 ) {
-  const client = await db.connect();
-  let discard = false;
-  try {
-    await client.query('BEGIN');
+  await inTransaction(db, async (client) => {
     for (const suspect of rankFinal(suspects, result)) {
       await client.query(
         'UPDATE suspects SET llm_confidence = $3, llm_reasoning = $4, llm_citations = $5, final_score = $6, rank = $7 ' +
@@ -44,15 +42,5 @@ export async function saveRanking(
       'llm_input_hash = $4, llm_result = $5, ranked_at = now() WHERE id = $1',
       [incidentId, result.summary, result.rootCause, hash, JSON.stringify(result)],
     );
-    await client.query('COMMIT');
-  } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      discard = true;
-    }
-    throw error;
-  } finally {
-    client.release(discard);
-  }
+  });
 }

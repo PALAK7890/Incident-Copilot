@@ -1,3 +1,4 @@
+import { inTransaction } from '../db.js';
 import type { Pool } from 'pg';
 import type { rankSuspects } from './scoring.js';
 
@@ -25,10 +26,7 @@ export async function failAnalysis(db: Pool, incidentId: string, code: string) {
 }
 
 export async function saveSuspects(db: Pool, incidentId: string, suspects: ReturnType<typeof rankSuspects>) {
-  const client = await db.connect();
-  let discard = false;
-  try {
-    await client.query('BEGIN');
+  await inTransaction(db, async (client) => {
     await client.query('DELETE FROM suspects WHERE incident_id = $1', [incidentId]);
     for (const suspect of suspects) {
       await client.query(
@@ -43,15 +41,5 @@ export async function saveSuspects(db: Pool, incidentId: string, suspects: Retur
       "llm_status = 'pending', llm_error = NULL, llm_summary = NULL, llm_root_cause = NULL, ranked_at = NULL WHERE id = $1",
       [incidentId],
     );
-    await client.query('COMMIT');
-  } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      discard = true;
-    }
-    throw error;
-  } finally {
-    client.release(discard);
-  }
+  });
 }

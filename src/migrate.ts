@@ -1,11 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { connect } from './db.js';
+import { connect, inTransaction } from './db.js';
 
 const pool = connect();
 try {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
+  await inTransaction(pool, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(683912340)');
     await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (version integer PRIMARY KEY)');
     const directory = new URL('../../db/', import.meta.url);
@@ -17,10 +15,7 @@ try {
       await client.query(await readFile(new URL(migration, directory), 'utf8'));
       await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [version]);
     }
-    await client.query('COMMIT');
-  } finally {
-    client.release(true);
-  }
+  });
 } finally {
   await pool.end();
 }

@@ -1,10 +1,12 @@
 import type { Pool } from 'pg';
 import { fingerprint, parseStack } from './fingerprint.js';
 
-export async function recordEvent(pool: Pool, projectId: string, message: string, stackTrace: string,
-  metadata: { release?: string; environment?: string } = {},) {
+export async function recordEvent(
+  pool: Pool, projectId: string, message: string, stackTrace: string,
+  metadata: { release?: string; environment?: string } = {},
+) {
   const frames = parseStack(stackTrace);
-  const signature = fingerprint(message, stackTrace);
+  const signature = fingerprint(message, stackTrace, frames);
   const result = await pool.query(
     `WITH incident AS (
        INSERT INTO incidents (project_id, fingerprint, message, first_seen, last_seen, event_count)
