@@ -105,7 +105,10 @@ test('E33 deterministic evaluation is offline and follows the shared ranker', as
   const client = modeClient('deterministic','unused',{...opts,fetch:async () => {network++; throw Error();}});
   const rows = await evaluate(scenarios,client,config);
   for(const [i,s] of scenarios.entries()) {
-    const ranked = rankCandidates({ candidates:prepare(s,config).candidates,llmValue:null,weight:0.4 });
+    const ranked = rankCandidates({
+      incident: s.incident, frames: prepare(s, config).promptInput.frames,
+      candidates: s.commits, topN: config.topN, llmValue: null, weight: 0.4,
+    });
     const idx = ranked.findIndex(c=>c.commitSha===s.expectedCulprit);
     assert.equal(scores(rows[i]!,0.4).rank, idx<0 ? null : idx+1);
   }

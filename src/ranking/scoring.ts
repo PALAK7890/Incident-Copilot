@@ -1,4 +1,5 @@
-import type { AnalysisFrame } from '../analysis/scoring.js';
+import type { GitHubCommit } from '../github/types.js';
+import { rankSuspects, type AnalysisFrame } from '../analysis/scoring.js';
 import type { buildPrompt } from '../llm/prompt.js';
 import type { LlmResult } from '../llm/response.js';
 
@@ -17,13 +18,24 @@ function commitTime(value: Suspect['committedAt']) {
   return Number.isNaN(time) ? -Infinity : time;
 }
 
-export function rankCandidates({ candidates, llmValue, weight = 0.4 }: {
+type RawCommit = Omit<GitHubCommit, 'htmlUrl'>;
+type RankingInput = {
   incident?: Parameters<typeof buildPrompt>[0]['incident'];
-  frames?: AnalysisFrame[];
-  candidates: Suspect[];
   llmValue: Pick<LlmResult, 'suspects'> | null;
   weight?: number;
-}) {
+} & ({ candidates: Suspect[]; frames?: AnalysisFrame[] } |
+     { candidates: RawCommit[]; frames: AnalysisFrame[]; topN?: number });
+
+function hasScores(candidates: Suspect[] | RawCommit[]): candidates is Suspect[] {
+  return !candidates.length || 'deterministicScore' in candidates[0]!;
+}
+
+export function rankCandidates(input: RankingInput) {
+  const { llmValue, weight = 0.4 } = input;
+  const candidates = hasScores(input.candidates) ? input.candidates : rankSuspects(
+    input.candidates.map(commit => ({ ...commit, htmlUrl: null })), input.frames ?? [],
+    { topN: 'topN' in input ? input.topN ?? input.candidates.length : input.candidates.length },
+  ).map(commit => ({ commitSha: commit.sha, deterministicScore: commit.score, committedAt: commit.committedAt }));
   const judgments = new Map(llmValue?.suspects.map((judgment) => [judgment.commitSha, judgment]));
   return candidates.map((suspect) => {
     const judgment = judgments.get(suspect.commitSha);
