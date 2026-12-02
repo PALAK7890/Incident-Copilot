@@ -82,6 +82,7 @@ Set `LLM_API_KEY` in `.env` to enable model review. Without a key or any suspect
 | --- | --- | --- |
 | `LLM_API_KEY` | Unset | Anthropic API key |
 | `LLM_MODEL` | `claude-sonnet-5-5` | Model sent to the Messages API |
+| `LLM_DETERMINISTIC_WEIGHT` | `0.4` | Share of the final score assigned to deterministic evidence (0–1) |
 | `LLM_TIMEOUT_MS` | `30000` | Timeout in milliseconds per request |
 | `LLM_MAX_TOKENS` | `1500` | Maximum response tokens |
 | `LLM_MAX_SUSPECTS` | `5` | Number of deterministic suspects eligible for review |
@@ -91,8 +92,36 @@ Reanalysis immediately restores deterministic ordering while the worker refreshe
 
 The prompt prioritizes matching files, truncates long patches, and drops lower-ranked candidates when necessary to fit the budget. Incident and repository text is placed inside escaped `<untrusted>` blocks. Recognized credential formats, including project API keys, are redacted in new event and suspect text before storage and again when preparing model prompts. The migration does not rewrite historical events. Model output is schema-validated, and unknown commit IDs and citations to files omitted from the prompt are discarded. Numbered citations must point to visible new-file lines in the supplied diff, including context and added lines. An invalid structured reply gets one retry. Only normalized, validated results are cached and stored. On failure, the deterministic shortlist remains available and the API returns a short error code.
 
-If a rerun produces the same prompt, the worker reuses the cached result and reapplies it to the new shortlist. Incident detail includes `llmStatus`, `llmError`, `llmSummary`, `llmRootCause`, and `rankedAt`. Each suspect includes `deterministicScore` (the existing `score`), `llmConfidence`, `finalScore`, `llmReasoning`, and `citations`. The final score is `0.4 × deterministic score + 0.6 × model confidence`, rounded to four decimals. Unmentioned commits receive zero model confidence. Equal final scores are ordered by higher deterministic score, then by newer commit time.
+If a rerun produces the same prompt, the worker reuses the cached result and reapplies it to the new shortlist. Incident detail includes `llmStatus`, `llmError`, `llmSummary`, `llmRootCause`, and `rankedAt`. Each suspect includes `deterministicScore` (the existing `score`), `llmConfidence`, `finalScore`, `llmReasoning`, and `citations`. With the default deterministic weight of 0.4, the final score is `0.4 × deterministic score + 0.6 × model confidence`, rounded to four decimals. Unmentioned commits receive zero model confidence. Equal final scores are ordered by higher deterministic score, then by newer commit time.
 
 ## Verify
 
 Run `npm test` to compile and test the service. With `DATABASE_URL` configured and the migration applied, it also exercises the Express API against PostgreSQL. GitHub Actions runs both sets of checks.
+
+## Evaluation
+
+Build once with `npm run build`, then run `npm run eval:ci` for an offline benchmark. No database or provider credentials are required. CI uploads `eval/report.md` and `eval/report.json` together as the `deterministic-evaluation` artifact.
+
+The 15 seeded, synthetic incidents in `eval/scenarios` each include a V8 stack trace and a window of competing commits with unified diffs. Twelve name a known culprit. The remaining three represent an outage, bad input, and a culprit outside the window. The fixture tests run the production scorer to verify each label. An easy case ranks the culprit first. A hard case ranks it lower or omits it from the shortlist.
+
+On the initial fixtures the offline ranker finds 9 of 12 culprits at rank one and 10 of 12 in the top three, with mean reciprocal rank 0.7917. CI requires a top-three rate of 0.78. The three unanswerable cases contribute to the abstention rate only, using a top score below 0.5. Empty shortlists have a top score of zero. Difficulty labels are defined by this scorer, so the easy subset alone cannot establish generalization.
+
+### Run a model comparison
+
+The commands below use a key already supplied through the environment or a local `.env` file. Live and record runs send the fixture prompts to Anthropic and may incur charges.
+
+```sh
+npm run eval -- --mode=live --sweep --out=eval/report.md
+npm run eval -- --mode=record --sweep --out=eval/report.md
+npm run eval -- --mode=replay --recordings=eval/recordings --sweep --out=eval/report.md
+```
+
+Record mode writes one file per prompt hash (including a retry if needed). It saves model reply text, model name, and available token counts. Review the generated files before committing genuine recordings with `git add eval/recordings`. The directory ships empty except for `.gitkeep`. The test-only replies under `test/fixtures/synthetic-recordings` are synthetic. Live-model numbers have not been measured.
+
+The report compares the two rankings on the same answerable incidents. A missing culprit contributes zero to top-one, top-three and mean reciprocal rank. The Wilson interval describes uncertainty in the top-three proportion. In deterministic mode both rows use the offline scores. A model failure is listed individually and its deterministic fallback remains in the denominator.
+
+`--sweep` reuses the recorded judgments at weights 0, 0.25, 0.4, 0.5, 0.75, and 1. The recommendation maximizes top-three rate, then MRR, then proximity to the default 0.4. A deterministic-only sweep cannot distinguish blend weights. To use a tested recommendation, set `LLM_DETERMINISTIC_WEIGHT` and restart the service. A subsequent reanalysis applies the new weight even on a model cache hit.
+
+Set `EVAL_PRICE_IN_PER_MTOK` and `EVAL_PRICE_OUT_PER_MTOK` to your USD prices per million tokens for a cost estimate. The report marks cost unavailable if a price or any call's token usage is missing. Live/record latency measures elapsed call time, including retries as separate calls. Replay can estimate the cost of the recorded usage. It spends no provider tokens and reports zero provider latency.
+
+Use `--scenarios=dir` for another corpus, `--weight=0.7` for a single comparison, `--baseline=previous.json` to detect a drop greater than five percentage points in top-one or top-three rate, and `--min-top3=0.8` to set a floor. Compare baselines on the same corpus and settings. Exit code 1 indicates a failed quality gate, and 2 indicates invalid configuration, input, or a missing recording.
