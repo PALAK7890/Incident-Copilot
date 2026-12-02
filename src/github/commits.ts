@@ -1,9 +1,13 @@
-import { GitHubError } from '../github/error.js';
-import type { CommitWindow, GitHubCommit, GitHubSource } from '../github/types.js';
+import { GitHubError } from './error.js';
+import type { CommitWindow, GitHubCommit, GitHubSource } from './types.js';
 
 export async function fetchCandidateCommits(github: GitHubSource, repo: string, window: CommitWindow) {
   const summaries = await github.listCommits(repo, window);
   const shas = [...new Set(summaries.map(({ sha }) => sha))].slice(0, window.perPage);
+  return fetchCommitDetails(github, repo, shas);
+}
+
+export async function fetchCommitDetails(github: Pick<GitHubSource, 'getCommit'>, repo: string, shas: string[]) {
   const commits = new Map<string, GitHubCommit>();
   for (let offset = 0; offset < shas.length; offset += 5) {
     const results = await Promise.allSettled(shas.slice(offset, offset + 5)

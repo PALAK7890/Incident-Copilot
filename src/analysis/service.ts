@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { parseStack } from '../fingerprint.js';
 import { GitHubError } from '../github/error.js';
 import type { GitHubSource } from '../github/types.js';
-import { fetchCandidateCommits } from './candidates.js';
+import { fetchCandidateCommits } from '../github/commits.js';
 import { analysisConfig } from './config.js';
 import { rankSuspects } from './scoring.js';
 import { failAnalysis, loadAnalysisInput, saveSuspects } from './store.js';
