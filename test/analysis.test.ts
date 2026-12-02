@@ -1,15 +1,11 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import pg from 'pg';
-import { createApp } from '../src/app.js';
 import { analysisConfig } from '../src/analysis/config.js';
 import { runAnalysisOnce } from '../src/analysis/worker.js';
 import { GitHubError } from '../src/github/error.js';
 import type { GitHubCommit, GitHubSource } from '../src/github/types.js';
-import { createKey, hashKey } from '../src/keys.js';
+
+import { incidentFixture } from './support/incident-fixture.js';
 
 const config = analysisConfig({ ANALYSIS_POLL_MS: '0' });
 const token = 'test-secret-never-persist';
@@ -25,43 +21,7 @@ const candidates = (commits: GitHubCommit[]): GitHubSource => ({
 test('incident analysis with PostgreSQL and a fake GitHub client', {
   skip: !process.env.DATABASE_URL && 'Set DATABASE_URL and run the migration to test analysis',
 }, async (t) => {
-  const schema = 'analysis_' + randomUUID().replaceAll('-', '');
-  const admin = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-  const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, options: '-c search_path=' + schema + ',public' });
-  t.after(async () => {
-    try {
-      await db.end();
-      await admin.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
-    } finally {
-      await admin.end();
-    }
-  });
-  await admin.query('CREATE SCHEMA ' + schema);
-  for (const file of ['001_initial.sql', '002_analysis.sql', '003_llm_ranking.sql']) {
-    await db.query(await readFile(new URL('../../db/' + file, import.meta.url), 'utf8'));
-  }
-
-  const server = createApp(db).listen(0, '127.0.0.1');
-  t.after(async () => { await new Promise<void>((resolve) => server.close(() => resolve())); });
-  await once(server, 'listening');
-  const address = server.address();
-  assert.ok(address && typeof address !== 'string');
-  const base = 'http://127.0.0.1:' + address.port;
-
-  async function project(repo: string | null = 'owner/repo') {
-    const key = createKey();
-    await db.query('INSERT INTO projects (name, api_key_hash, github_repo) VALUES ($1, $2, $3)',
-      ['Analysis test', hashKey(key), repo]);
-    return key;
-  }
-
-  function request(path: string, key: string, method = 'GET', body?: object) {
-    return fetch(base + path, {
-      method,
-      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-      body: body && JSON.stringify(body),
-    });
-  }
+  const { db, project, request, detail } = await incidentFixture(t);
 
   async function ingest(key: string, metadata = {}) {
     const result = await request('/events', key, 'POST', {
@@ -71,12 +31,6 @@ test('incident analysis with PostgreSQL and a fake GitHub client', {
     });
     assert.equal(result.status, 201);
     return (await result.json()).incidentId as string;
-  }
-
-  async function detail(key: string, id: string) {
-    const response = await request('/incidents/' + id, key);
-    assert.equal(response.status, 200);
-    return response.json();
   }
 
   const analyze = (github: GitHubSource) => runAnalysisOnce({ db, github, config });
