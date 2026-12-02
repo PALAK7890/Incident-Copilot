@@ -37,7 +37,7 @@ test('incident analysis with PostgreSQL and a fake GitHub client', {
     }
   });
   await admin.query('CREATE SCHEMA ' + schema);
-  for (const file of ['001_initial.sql', '002_analysis.sql']) {
+  for (const file of ['001_initial.sql', '002_analysis.sql', '003_llm_ranking.sql']) {
     await db.query(await readFile(new URL('../../db/' + file, import.meta.url), 'utf8'));
   }
 
