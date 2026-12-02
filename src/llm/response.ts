@@ -15,7 +15,7 @@ const responseSchema = z.object({
 export type LlmResult = z.infer<typeof responseSchema> & { rootCause: string };
 type InvalidReason = 'no_json' | 'invalid_json' | 'schema_mismatch' | 'no_valid_suspects';
 type ParsedResponse = { ok: true; value: LlmResult } | { ok: false; reason: InvalidReason };
-type Candidate = { sha: string; files: string[] };
+type Candidate = { sha: string; files: string[]; lines?: Map<string, Set<number>> };
 
 function resolveCandidate(sha: string, candidates: Candidate[]) {
   const exact = candidates.find((candidate) => candidate.sha === sha);
@@ -47,7 +47,8 @@ export function parseLlmResponse(text: string, candidates: Candidate[]): ParsedR
       commitSha: candidate.sha,
       confidence: Math.min(1, Math.max(0, suspect.confidence)),
       reasoning: redactSecrets(suspect.reasoning),
-      citations: suspect.citations.filter(({ file }) => candidate.files.includes(file))
+      citations: suspect.citations.filter(({ file, line }) => candidate.files.includes(file) &&
+        (line === undefined || candidate.lines === undefined || candidate.lines.get(file)?.has(line)))
         .map(({ file, line }) => ({ file: redactSecrets(file), ...(line === undefined ? {} : { line }) })),
     });
   }

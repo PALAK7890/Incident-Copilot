@@ -223,6 +223,18 @@ test('model ranking pipeline with real postgresql and injected clients', {
     }
   });
 
+  await t.test('drops citations to real files with unseen lines before caching the reply', async () => {
+    const incident = await fixture();
+    const invented = JSON.parse(reply);
+    invented.suspects[1].citations.push({ file: 'src/pay.ts', line: 9876 });
+    await incident.rank({ async complete() { return JSON.stringify(invented); } });
+    const result = await incident.inspect();
+    assert.equal(result.llmStatus, 'done');
+    assert.deepEqual(result.suspects[0].citations, [{ file: 'src/pay.ts', line: 8 }]);
+    const stored = await db.query('SELECT llm_result FROM incidents WHERE id = $1', [incident.id]);
+    assert.ok(!JSON.stringify(stored.rows).includes('9876'));
+  });
+
   await t.test('81: ignores invented shas and resets ranking when stage one runs again', async () => {
     const incident = await fixture();
     const hallucinated = 'c'.repeat(40);
