@@ -1,0 +1,52 @@
+export type Status = 'open' | 'investigating' | 'resolved';
+export type Severity = 'critical' | Status;
+export interface Incident {
+  id: string;
+  fingerprint: string;
+  message: string;
+  status: Status;
+  firstSeen: string;
+  lastSeen: string;
+  eventCount: number;
+}
+export interface Evidence {
+  frameIndex: number;
+  function: string;
+  file: string;
+  line: number;
+  matchedRepoPath: string;
+  fileMatched: boolean;
+  lineMatched: boolean;
+}
+export interface Suspect {
+  rank: number;
+  commitSha: string;
+  message: string;
+  score: number;
+  deterministicScore: number;
+  finalScore: number | null;
+  llmConfidence: number | null;
+  llmReasoning: string | null;
+  evidence: Evidence[];
+  nomination?: string;
+  author: string | null;
+  committedAt: string | null;
+  htmlUrl: string | null;
+  citations: {file: string; line?: number}[] | null;
+}
+export interface IncidentDetail extends Incident {
+  suspects: Suspect[];
+  analysisStatus: string;
+  analysisError: string | null;
+  analyzedAt: string | null;
+  llmStatus: string;
+  llmSummary: string | null;
+  llmRootCause: string | null;
+  llmError: string | null;
+  rankedAt: string | null;
+  latestEvent: {id: string; message: string; stackTrace: string; createdAt: string; frames: unknown[]} | null;
+}
+export interface Connection { id: string; label: string; endpoint: string; apiKey: string }
+export interface Island { id: string; label: string; incidents: Incident[] }
+export interface Selection { projectId: string; id: string }
+export interface WorldModel { islands: Island[]; detail: IncidentDetail | null; selection: Selection | null }
