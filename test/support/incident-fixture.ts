@@ -56,5 +56,5 @@ export async function incidentFixture(t: TestContext) {
     return response.json();
   }
 
-  return { db, project, request, detail };
+  return { db, base, project, request, detail };
 }
