@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { recordEvent } from './incidents.js';
 import { queueIncidentAnalysis } from './analysis/state.js';
 import { hashKey } from './keys.js';
+import { cors } from './cors.js';
 
 const eventBody = z.object({
   message: z.string().trim().min(1).max(4096),
@@ -24,6 +25,7 @@ const incidentFields = `id, fingerprint, message, status,
 export function createApp(pool: Pool) {
   const app = express();
   app.disable('x-powered-by');
+  app.use(cors());
 
   app.get('/health', async (_req, res) => {
     await pool.query('SELECT 1');
