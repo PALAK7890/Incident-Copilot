@@ -1,0 +1,103 @@
+import type { Incident, IncidentDetail, Suspect } from './types';
+
+const messages = {
+  unauthorized: 'The project key was rejected.',
+  not_found: 'Incident not found.',
+  conflict: 'Analysis is already running',
+  rate_limited: 'Too many requests. Try again shortly.',
+  server: 'The incident service is unavailable.',
+  network: 'Could not reach the endpoint. Check the address and allowed origin.',
+  bad_response: 'The incident service returned an invalid response.',
+};
+export class ApiError extends Error {
+  constructor(readonly code: keyof typeof messages) { super(messages[code]); }
+}
+
+export function normalizeEndpoint(input: string) {
+  let url: URL;
+  try { url = new URL(input.trim()); } catch { throw new Error('Enter a complete HTTP or HTTPS endpoint.'); }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+    throw new Error('Use an HTTP or HTTPS endpoint without credentials, query or fragment.');
+  return url.href.replace(/\/+$/, '');
+}
+
+const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const string = (v: unknown): v is string => typeof v === 'string';
+const nullableText = (v: unknown) => v == null || string(v);
+const number = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+function isIncident(v: unknown): v is Incident {
+  return record(v) && string(v.id) && !!v.id && string(v.message) && string(v.fingerprint)
+    && ['open', 'investigating', 'resolved'].some(s => s === v.status)
+    && string(v.firstSeen) && string(v.lastSeen) && Number.isInteger(v.eventCount) && number(v.eventCount) && v.eventCount >= 0;
+}
+function isSuspect(v: unknown): v is Suspect {
+  if (!record(v)) return false;
+  return number(v.rank) && string(v.commitSha) && string(v.message) && number(v.score)
+    && [v.finalScore, v.deterministicScore, v.llmConfidence].every(n => n == null || number(n))
+    && [v.nomination, v.llmReasoning, v.author, v.committedAt, v.htmlUrl].every(nullableText)
+    && Array.isArray(v.evidence) && v.evidence.every(e => record(e) && string(e.matchedRepoPath)
+      && number(e.line) && string(e.file) && typeof e.lineMatched === 'boolean')
+    && (v.citations == null || Array.isArray(v.citations) && v.citations.every(e => record(e)
+      && string(e.file) && (e.line == null || number(e.line))));
+}
+function isDetail(v: unknown): v is IncidentDetail {
+  if (!record(v) || !isIncident(v)) return false;
+  const event = v.latestEvent;
+  return Array.isArray(v.suspects) && v.suspects.every(isSuspect)
+    && [v.analysisStatus, v.analysisError, v.analyzedAt, v.llmStatus, v.llmSummary, v.llmRootCause,
+      v.llmError, v.rankedAt].every(nullableText)
+    && (event == null || record(event) && string(event.id) && string(event.message)
+      && string(event.stackTrace) && string(event.createdAt) && Array.isArray(event.frames));
+}
+function checked<T>(v: unknown, guard: (data: unknown) => data is T) {
+  if (!guard(v)) throw new ApiError('bad_response');
+  return v;
+}
+type ListOptions = { status?: 'open' | 'resolved'; limit?: number; offset?: number };
+export function createApiClient(options: {endpoint: string; apiKey: string; fetch?: typeof fetch}) {
+  const endpoint = normalizeEndpoint(options.endpoint);
+  const transport = options.fetch ?? globalThis.fetch;
+  async function request(path: string, method = 'GET'): Promise<unknown> {
+    let res: Response;
+    try {
+      res = await transport(endpoint + path, {method, headers: {Authorization: 'Bearer ' + options.apiKey},
+        redirect: 'error', credentials: 'omit', cache: 'no-store'});
+    } catch { throw new ApiError('network'); }
+    if (!res.ok) {
+      const codes = {401: 'unauthorized', 404: 'not_found', 409: 'conflict', 429: 'rate_limited'} as const;
+      throw new ApiError(codes[res.status as keyof typeof codes] ?? (res.status >= 500 ? 'server' : 'bad_response'));
+    }
+    try { return await res.json(); } catch { throw new ApiError('bad_response'); }
+  }
+  async function listIncidents(params: ListOptions = {}) {
+    const query = new URLSearchParams();
+    for (const name of ['status', 'limit', 'offset'] as const) {
+      if (params[name] !== undefined) query.set(name, String(params[name]));
+    }
+    const data = await request('/incidents' + (query.size ? '?' + query : ''));
+    if (!record(data) || !Array.isArray(data.incidents)) throw new ApiError('bad_response');
+    return data.incidents.map(row => checked(row, isIncident));
+  }
+  const path = (id: string) => '/incidents/' + encodeURIComponent(id);
+  return {
+    listIncidents,
+    async fetchAllIncidents(cap = 200) {
+      const limit = Math.min(200, Math.max(0, Math.floor(cap)));
+      const incidents: Incident[] = [];
+      while (incidents.length < limit) {
+        const size = Math.min(100, limit - incidents.length);
+        const page = await listIncidents({limit: size, offset: incidents.length});
+        incidents.push(...page.slice(0, size));
+        if (page.length < size) break;
+      }
+      return incidents;
+    },
+    async getIncident(id: string) { return checked(await request(path(id)), isDetail); },
+    async resolveIncident(id: string) { return checked(await request(path(id) + '/resolve', 'POST'), isIncident); },
+    async analyzeIncident(id: string) {
+      const data = await request(path(id) + '/analyze', 'POST');
+      if (!record(data) || !string(data.incidentId) || !string(data.analysisStatus)) throw new ApiError('bad_response');
+      return {incidentId: data.incidentId, analysisStatus: data.analysisStatus};
+    },
+  };
+}
