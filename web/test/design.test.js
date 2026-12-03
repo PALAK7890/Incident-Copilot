@@ -1,5 +1,4 @@
 import {readdirSync,readFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {test,expect} from 'vitest';
 
@@ -9,7 +8,7 @@ function sources(dir){
     return entry.isDirectory()?sources(path):[{path,source:readFileSync(path,'utf8')}];
   });
 }
-const files=sources(fileURLToPath(new URL('../src/',import.meta.url)));
+const files=sources(join(process.cwd(),'src'));
 test('W39 all dashboard surfaces use solid colors',()=>{
   for(const {path,source} of files) expect(source,path).not.toMatch(/gradient\s*\(/i);
 });

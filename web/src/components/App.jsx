@@ -20,8 +20,7 @@ function ProjectSync({client, id, onRows, onError}) {
         if (live) onRows(id, rows);
       } catch (error) { if (live) onError(id, error.message); throw error; }
     };
-    void refresh().catch(() => {});
-    const poller = createPoller(refresh);
+    const poller = createPoller(refresh, {immediate: true});
     return () => { live = false; poller.stop(); };
   }, [client, id, onRows, onError]);
   return null;
@@ -71,9 +70,8 @@ export function App({makeClient = createApiClient, createRenderer}) {
         throw error;
       }
     }
-    const poller = createPoller(refresh);
+    const poller = createPoller(refresh, {immediate: true});
     detailRequest.current = {selection: selected, refresh};
-    void refresh().catch(() => {});
     return () => { live = false; poller.stop(); detailRequest.current = null; };
   }, [selected, clients]);
   const choose = value => { setSettings(false); setSelected(value); };

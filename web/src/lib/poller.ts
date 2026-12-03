@@ -1,4 +1,4 @@
-export function createPoller(fn: () => Promise<unknown>, {intervalMs = 15000, maxBackoffMs = 120000} = {}) {
+export function createPoller(fn: () => Promise<unknown>, {intervalMs = 15000, maxBackoffMs = 120000, immediate = false} = {}) {
   let delay = intervalMs;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false, running = false, rerun = false;
@@ -24,7 +24,8 @@ export function createPoller(fn: () => Promise<unknown>, {intervalMs = 15000, ma
     if (visible()) void run();
   }
   document.addEventListener('visibilitychange', visibility);
-  schedule();
+  if (immediate) void run();
+  else schedule();
   return {stop() {
     stopped = true;
     clearTimeout(timer);
