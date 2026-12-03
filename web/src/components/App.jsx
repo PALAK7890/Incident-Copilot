@@ -1,0 +1,132 @@
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {createApiClient} from '../lib/api';
+import {addConnection, readConnections, removeConnection} from '../lib/connections';
+import {mergeIncidents, severity, statuses} from '../lib/incidents';
+import {createPoller} from '../lib/poller';
+import {ConnectForm} from './ConnectForm';
+import {DetailPanel} from './DetailPanel';
+import {FilterChips} from './FilterChips';
+import {IncidentList} from './IncidentList';
+import {Stats} from './Stats';
+import {WorldView} from './WorldView';
+
+// Each project backs off independently so an unreachable endpoint cannot stall another island.
+function ProjectSync({client, id, onRows, onError}) {
+  useEffect(() => {
+    let live = true;
+    const refresh = async () => {
+      try {
+        const rows = await client.fetchAllIncidents();
+        if (live) onRows(id, rows);
+      } catch (error) { if (live) onError(id, error.message); throw error; }
+    };
+    void refresh().catch(() => {});
+    const poller = createPoller(refresh);
+    return () => { live = false; poller.stop(); };
+  }, [client, id, onRows, onError]);
+  return null;
+}
+
+export function App({makeClient = createApiClient, createRenderer}) {
+  const [connections, setConnections] = useState(readConnections);
+  const [projects, setProjects] = useState({});
+  const [settings, setSettings] = useState(false);
+  const [view, setView] = useState('world'), [unavailable, setUnavailable] = useState(false);
+  const [active, setActive] = useState(() => new Set(statuses));
+  const [selected, setSelected] = useState(null), [detailState, setDetailState] = useState(null);
+  const detailRequest = useRef(null);
+  const clients = useMemo(() => new Map(connections.map(c => [c.id, makeClient(c)])), [connections, makeClient]);
+  const islands = useMemo(() => connections.map(({id, label}) => ({id, label, incidents: projects[id]?.rows ?? []})), [connections, projects]);
+  const visible = islands.flatMap(p => p.incidents.filter(i => active.has(severity(i))));
+  const detail = selected === detailState?.selection ? detailState?.data ?? null : null;
+  const model = useMemo(() => ({islands, selection: selected, detail}), [islands, selected, detail]);
+  const onRows = useCallback((id, rows) => {
+    setProjects(prev => ({...prev, [id]: {rows: mergeIncidents(prev[id]?.rows ?? [], rows).incidents, loaded: true}}));
+  }, []);
+  const onError = useCallback((id, error) => {
+    setProjects(prev => ({...prev, [id]: {...prev[id], error}}));
+  }, []);
+  useEffect(() => {
+    const client = selected && clients.get(selected.projectId);
+    if (!client) return;
+    let live = true, sequence = 0;
+    async function refresh() {
+      const version = ++sequence;
+      try {
+        const data = await client.getIncident(selected.id);
+        if (!live || sequence !== version) return;
+        setDetailState({selection: selected, data});
+        setProjects(prev => {
+          const p = prev[selected.projectId];
+          if (!p?.rows) return prev;
+          const rows = p.rows.map(row => row.id === data.id ? {
+            ...row, status: data.status, eventCount: data.eventCount, lastSeen: data.lastSeen, message: data.message,
+          } : row);
+          return {...prev, [selected.projectId]: {...p, rows: mergeIncidents(p.rows, rows).incidents}};
+        });
+      } catch (error) {
+        if (live && version === sequence) setDetailState(prev => ({
+          selection: selected, data: prev?.selection === selected ? prev.data : null, error: error.message,
+        }));
+        throw error;
+      }
+    }
+    const poller = createPoller(refresh);
+    detailRequest.current = {selection: selected, refresh};
+    void refresh().catch(() => {});
+    return () => { live = false; poller.stop(); detailRequest.current = null; };
+  }, [selected, clients]);
+  const choose = value => { setSettings(false); setSelected(value); };
+  const disconnect = id => {
+    setConnections(removeConnection(id));
+    if (selected?.projectId === id) setSelected(null);
+    setProjects(prev => { const next = {...prev}; delete next[id]; return next; });
+  };
+  const closeDetail = () => setSelected(null);
+  useEffect(() => {
+    if (!settings && !selected) return;
+    const esc = e => { if (e.key === 'Escape') { setSettings(false); setSelected(null); } };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [settings, selected]);
+  const showForm = !connections.length || settings;
+  return <><header className="topbar"><div className="brand"><svg width="28" height="30" viewBox="0 0 28 30"
+    aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m14 2 11 6v14l-11 6-11-6V8zM3 8l11 7 11-7m-11 7v13"/></svg>Incident Copilot</div>
+    <button aria-expanded={showForm} onClick={() => setSettings(s => !s)}>Manage projects</button></header>
+    <main><div className="title-row"><h1>Incident world</h1><div className="view-switch" role="group" aria-label="Dashboard view">
+      <button aria-pressed={view === 'world'} disabled={unavailable} onClick={() => setView('world')}>World</button>
+      <button aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button></div></div>
+      <Stats projects={connections.length} incidents={visible}/>
+      {connections.map(c => <ProjectSync key={c.id} id={c.id} client={clients.get(c.id)} onRows={onRows} onError={onError}/>)}
+      <div className={'workspace' + (showForm || selected ? ' with-panel' : '')}>
+        <section className="map-panel" aria-label="Incident workspace">
+          <div className="map-head"><h2>{view === 'world' ? 'Project islands' : 'Incident list'}</h2><FilterChips active={active} onChange={setActive}/></div>
+          {unavailable && <p className="notice" role="status">WebGL is unavailable. Use the incident list to explore your projects.</p>}
+          {islands.filter(p => projects[p.id]?.error).map(p => <p className="notice" role="alert" key={p.id}>{p.label} · {projects[p.id].error}</p>)}
+          <div className={'stage ' + view}>
+            <WorldView hidden={view !== 'world'} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
+              onUnavailable={() => { setUnavailable(true); setView('list'); }}/>
+            {view === 'list' && <IncidentList islands={islands} selected={selected} active={active} onSelect={choose}/>}
+            {!connections.length && <div className="empty-world"><strong>No projects connected</strong></div>}
+            {islands.filter(p => projects[p.id]?.loaded && !p.incidents.length).map(p =>
+              <div className="island-note" key={p.id}>{p.label} has no incidents yet.</div>)}
+          </div>
+          <div className="map-footer">{view === 'world' ? <span>Drag to orbit <b>·</b> Scroll or pinch to zoom</span> :
+            <span>Tab to an incident and press Enter to inspect it</span>}<span>Polls every 15s</span></div>
+        </section>
+        {showForm ? <ConnectForm connections={connections} onRemove={disconnect} onClose={connections.length ? () => setSettings(false) : null}
+          onAdd={async input => {
+            await makeClient(input).listIncidents({limit: 1});
+            setConnections(addConnection(input)); setSettings(false);
+          }}/> : selected && <div className="detail-wrap">
+            {detailState?.selection === selected && detailState.error && <p className="notice" role="alert">{detailState.error}</p>}
+            {detail ? <DetailPanel key={selected.projectId + selected.id} incident={detail}
+              label={connections.find(c => c.id === selected.projectId)?.label} onClose={closeDetail} onAction={async kind => {
+                await clients.get(selected.projectId)[kind](selected.id);
+                if (detailRequest.current?.selection === selected) await detailRequest.current.refresh();
+              }}/> : <div className="panel pending"><span>{detailState?.selection === selected && detailState.error ? 'Incident unavailable' : 'Loading incident…'}</span>
+                <button onClick={closeDetail}>Close</button></div>}
+          </div>}
+      </div>
+    </main></>;
+}
