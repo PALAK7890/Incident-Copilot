@@ -1,0 +1,103 @@
+import React from 'react';
+import {act,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
+import {beforeEach,test,expect,vi} from 'vitest';
+import {App} from '../src/components/App';
+import {DetailPanel} from '../src/components/DetailPanel';
+import {createWorld} from '../src/scene/createWorld';
+import {addConnection} from '../src/lib/connections';
+import {connection,detail,incident,suspect} from './fixtures';
+
+vi.mock('../src/scene/createWorld',()=>({createWorld:vi.fn()}));
+let scene, side;
+beforeEach(()=>{
+  scene={update:vi.fn(),select:vi.fn(),resize:vi.fn(),setFilter:vi.fn(),dispose:vi.fn(),onSelect:vi.fn(fn=>{side=fn;})};
+  createWorld.mockImplementation((container,options)=>{options.createRenderer?.();return scene;});
+});
+function setup(rows,options={}){
+  const project=options.empty?null:addConnection(connection)[0];
+  const client={listIncidents:vi.fn().mockResolvedValue(rows),fetchAllIncidents:vi.fn().mockResolvedValue(rows),
+    getIncident:vi.fn(async id=>detail(rows.find(r=>r.id===id))),resolveIncident:vi.fn().mockResolvedValue({}),
+    analyzeIncident:vi.fn().mockResolvedValue({})};
+  const view=render(<App makeClient={()=>client} createRenderer={options.renderer}/>);
+  return {project,client,...view};
+}
+const button=(name,scope=screen)=>scope.getByRole('button',{name});
+const list=()=>fireEvent.click(button('List'));
+const pick=async message=>fireEvent.click(await screen.findByRole('button',{name:new RegExp(message)}));
+const panel=()=>screen.getByRole('complementary',{name:'Incident detail'});
+
+test('W29 list and panel render hostile messages as inert text',async()=>{
+  const message='<img src=x onerror=alert(1)>';
+  setup([incident('a',{message})]); list();
+  fireEvent.click(await screen.findByRole('button',{name:m=>m.includes(message)}));
+  expect(await within(await screen.findByRole('complementary')).findByText(message)).toBeTruthy();
+  expect(screen.getAllByText(message)).toHaveLength(2); expect(document.querySelector('img')).toBeNull();
+});
+test('W30 suspects appear by rank with score and nomination-specific evidence',()=>{
+  const first=suspect(1,{nomination:'risk_file',finalScore:.93,message:'dependency change'});
+  const second=suspect(2,{message:'stack match',llmReasoning:'Touches the failing line'});
+  render(<DetailPanel incident={detail(incident(),{suspects:[second,first]})} label="Payments"/>);
+  const items=screen.getAllByRole('listitem');
+  expect(within(items[0]).getByText('93%')).toBeTruthy();
+  expect(within(items[0]).getByText(/Nominated for changing config/)).toBeTruthy();
+  expect(within(items[1]).getByText('80%')).toBeTruthy(); expect(within(items[1]).getByText(second.llmReasoning)).toBeTruthy();
+  expect(within(items[1]).queryByText(/Nominated/)).toBeNull();
+});
+test('W31 filters update the scene and the visible totals',async()=>{
+  setup([incident('a',{eventCount:200}),incident('b',{eventCount:7})]);
+  const total=screen.getByText('Total events').parentElement;
+  expect(await within(total).findByText('207')).toBeTruthy();
+  fireEvent.click(button('critical'));
+  expect(scene.setFilter.mock.lastCall[0].has('critical')).toBe(false);
+  expect(within(total).getByText('7')).toBeTruthy();
+});
+test('W32 list and scene share a single selected incident',async()=>{
+  const {project}=setup([incident('a',{message:'First failure'}),incident('b',{message:'Second failure'})]); list();
+  await pick('First failure'); await screen.findByRole('complementary');
+  expect(within(panel()).getByText('First failure')).toBeTruthy();
+  expect(scene.update.mock.lastCall[0].selection).toEqual({projectId:project.id,id:'a'});
+  act(()=>side({projectId:project.id,id:'b'}));
+  await waitFor(()=>expect(within(panel()).getByText('Second failure')).toBeTruthy());
+  expect(button(/Second failure/).getAttribute('aria-pressed')).toBe('true');
+});
+test('W33 renderer failure leaves selection, filters and resolve available',async()=>{
+  const {client}=setup([incident()],{renderer:()=>{throw Error('no webgl');}});
+  expect(await screen.findByText(/WebGL is unavailable/)).toBeTruthy();
+  fireEvent.click(button('open')); expect(screen.queryByRole('button',{name:/Payment failed/})).toBeNull();
+  fireEvent.click(button('open')); await pick('Payment failed'); await screen.findByRole('complementary');
+  fireEvent.click(button('Resolve')); await waitFor(()=>expect(client.getIncident).toHaveBeenCalledTimes(2));
+  expect(client.resolveIncident).toHaveBeenCalledWith('incident-a');
+});
+test('W34 form validates, masks stored keys and disconnects the island',async()=>{
+  setup([],{empty:true});
+  const submit=()=>fireEvent.click(button('Connect project'));
+  submit(); expect(await screen.findByRole('alert')).toBeTruthy();
+  const set=(label,value)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
+  set('Project label',connection.label); set('API endpoint','file:///test'); set('Project key',connection.apiKey);
+  submit(); expect(await screen.findByText(/HTTP or HTTPS/)).toBeTruthy();
+  set('API endpoint',connection.endpoint); submit();
+  await screen.findByText(/Payments has no incidents/); fireEvent.click(button('Manage projects'));
+  expect(screen.getByText('••••-key')).toBeTruthy(); expect(screen.getByLabelText('Project key').value).toBe('');
+  expect(document.body.textContent).not.toContain(connection.apiKey);
+  fireEvent.click(button('Disconnect Payments'));
+  expect(scene.update.mock.lastCall[0].islands).toEqual([]); expect(sessionStorage.length).toBe(0);
+});
+test('W35 first connection and empty islands have distinct instructions',async()=>{
+  const first=setup([],{empty:true}); expect(screen.getByText(/Enter your project label/)).toBeTruthy();
+  first.unmount(); setup([]); expect(await screen.findByText('Payments has no incidents yet.')).toBeTruthy();
+});
+test('W36 actions wait for success, refetch, retain state on error and explain conflicts',async()=>{
+  const row=incident(); const {client}=setup([row]); list(); await pick('Payment failed'); await screen.findByRole('complementary');
+  let done; client.resolveIncident.mockImplementationOnce(()=>new Promise(resolve=>{done=resolve;}));
+  fireEvent.click(button('Resolve')); expect(button('Resolve').disabled).toBe(true); expect(button('Re-analyze').disabled).toBe(true);
+  expect(client.getIncident).toHaveBeenCalledTimes(1);
+  client.getIncident.mockResolvedValueOnce(detail({...row,status:'resolved'}));
+  await act(async()=>done()); await within(panel()).findByText('resolved');
+  expect(client.getIncident).toHaveBeenCalledTimes(2);
+  client.analyzeIncident.mockRejectedValueOnce(Error('Service unavailable'));
+  fireEvent.click(button('Re-analyze')); await screen.findByRole('alert');
+  expect(screen.getByRole('alert').textContent).toBe('Service unavailable'); expect(within(panel()).getByText('resolved')).toBeTruthy();
+  client.analyzeIncident.mockRejectedValueOnce(Object.assign(Error('Conflict'),{code:'conflict'}));
+  fireEvent.click(button('Re-analyze')); expect(await screen.findByText('Analysis is already running')).toBeTruthy();
+  expect(client.getIncident).toHaveBeenCalledTimes(2);
+});
