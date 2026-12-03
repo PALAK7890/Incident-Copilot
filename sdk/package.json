@@ -1,0 +1,15 @@
+{
+  "name": "incident-copilot-sdk",
+  "version": "0.1.0",
+  "description": "Best-effort Node.js error reporting for Incident Copilot",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "files": ["src", "index.d.ts"],
+  "engines": { "node": ">=18" }
+}
