@@ -94,6 +94,23 @@ The prompt prioritizes matching files, truncates long patches, and drops lower-r
 
 If a rerun produces the same prompt, the worker reuses the cached result and reapplies it to the new shortlist. Incident detail includes `llmStatus`, `llmError`, `llmSummary`, `llmRootCause`, and `rankedAt`. Each suspect includes `deterministicScore` (the existing `score`), `llmConfidence`, `finalScore`, `llmReasoning`, and `citations`. With the default deterministic weight of 0.4, the final score is `0.4 × deterministic score + 0.6 × model confidence`, rounded to four decimals. Unmentioned commits receive zero model confidence. Equal final scores are ordered by higher deterministic score, then by newer commit time.
 
+## Dashboard
+
+The Incident World dashboard maps each connected project to a hexagonal island. Towers represent incidents. Height grows with event count. Open incidents with at least 200 events appear critical. Selecting a tower shows its ranked suspect commits as satellites and opens their evidence in the detail panel.
+
+1. Follow **Run locally** to create a project and obtain its key. Set `CORS_ORIGINS=http://localhost:5173` in the backend's `.env` and restart the API.
+2. Run `npm run dev --workspace incident-copilot-web` from the repository root. Open `http://localhost:5173`.
+3. Enter a project label, the API endpoint (usually `http://localhost:3000`), and the project key. Use **Manage projects** to add or disconnect a project.
+4. Run the [payments demo](#demo-app) against the same project. A new incident appears on the next poll. Open its detail panel to inspect analysis, resolve it, or request another analysis.
+
+Drag to orbit, scroll or pinch to zoom, and click a tower to inspect it. The status chips filter both views and their totals. In **List**, use Tab and Enter or Space to select an incident. Escape closes the detail panel. List view works without WebGL. The world honors the system's reduced-motion preference.
+
+The dashboard supports six connections and loads up to 200 incidents per project. Each island shows up to 60 towers, prioritizing open incidents, then investigating and resolved incidents. The list includes all loaded incidents. Polling runs every 15 seconds, pauses in hidden tabs, and backs off to two minutes after repeated failures.
+
+**Browser security.** Use the dashboard in a trusted developer browser. Project keys are held in that tab's sessionStorage and sent in the Authorization header to the endpoint you enter. Disconnecting a project removes its stored key. Use HTTPS for remote services. `CORS_ORIGINS` accepts comma-separated exact origins, including scheme and port. An empty setting disables cross-origin access. Wildcards are ignored. CORS controls browser access and the API authenticates each incident request.
+
+To verify the dashboard locally, run `npm run typecheck && npm test && npm run build` inside `web/`. The scene tests use an injected renderer. Actual WebGL rendering requires a browser check.
+
 ## SDK
 
 `incident-copilot-sdk` is a plain JavaScript ESM package for Node 18 and later. From this checkout, `npm ci` links the SDK for the demo. To install it in another application, create a tarball from the repository root, then install that tarball in the application's directory.
