@@ -7,12 +7,30 @@ function limit(value, fallback, max = Number.MAX_SAFE_INTEGER) {
   return Number.isSafeInteger(value) && value >= 0 && value <= max ? value : fallback;
 }
 
+async function uncaught(error) {
+  const active = session;
+  if (!active || active.crashing) return;
+  active.crashing = true;
+  try {
+    void active.delivery.capture(error);
+    await active.delivery.flush(2000);
+  } finally {
+    active.exit(1);
+  }
+}
+
+function rejected(reason) {
+  void captureException(reason);
+}
+
 /** Configure reporting for this process. @param {import('../index.d.ts').InitOptions} options */
 export function init(options = {}) {
   if (typeof options?.apiKey !== 'string' || !options.apiKey.trim()) throw new Error('apiKey is required');
   if (typeof options.endpoint !== 'string' || !options.endpoint.trim()) throw new Error('endpoint is required');
-  close();
   const emitter = options.process ?? process;
+  const sameEmitter = session?.emitter === emitter;
+  if (sameEmitter) session.delivery.close();
+  else close();
   const exit = options.exit ?? (code => process.exit(code));
   const delivery = createDelivery({
     ...options,
@@ -23,21 +41,11 @@ export function init(options = {}) {
     maxEventsPerMinute: limit(options.maxEventsPerMinute, 30),
     maxQueue: limit(options.maxQueue, 100),
   });
-  let crashing = false;
-  async function uncaught(error) {
-    if (crashing) return;
-    crashing = true;
-    try {
-      void delivery.capture(error);
-      await delivery.flush(2000);
-    } finally {
-      exit(1);
-    }
+  session = { emitter, exit, delivery, crashing: false };
+  if (!sameEmitter) {
+    emitter.on('uncaughtException', uncaught);
+    emitter.on('unhandledRejection', rejected);
   }
-  const rejected = reason => { void delivery.capture(reason); };
-  emitter.on('uncaughtException', uncaught);
-  emitter.on('unhandledRejection', rejected);
-  session = { emitter, uncaught, rejected, delivery };
   lastStats = delivery.stats;
 }
 
@@ -67,7 +75,7 @@ export function getStats() {
 /** Remove this SDK's listeners and cancel outstanding work. */
 export function close() {
   if (!session) return;
-  const { emitter, uncaught, rejected, delivery } = session;
+  const { emitter, delivery } = session;
   session = undefined;
   emitter.removeListener('uncaughtException', uncaught);
   emitter.removeListener('unhandledRejection', rejected);

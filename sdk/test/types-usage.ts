@@ -4,10 +4,10 @@ import { init, captureException, expressErrorHandler, flush, getStats, close, ty
 
 export async function useSdk(apiKey: string): Promise<ErrorRequestHandler> {
   init({ apiKey, endpoint: 'http://localhost:3000', process: new EventEmitter(), fetch, exit: () => {} });
-  const headers: ErrorRequestHandler = expressErrorHandler();
+  const middleware: ErrorRequestHandler = expressErrorHandler();
   await captureException(new TypeError('example'), { release: 'v1', environment: 'test' });
   await flush(100);
   const stats: DeliveryStats = getStats();
   if (stats.sent) close();
-  return headers;
+  return middleware;
 }

@@ -143,7 +143,10 @@ test('J11 uncaught errors flush once before exiting even after reinitialization'
   let finishExit;
   const exited = new Promise(resolve => { finishExit = resolve; });
   const { config } = setup(t, { exit: finishExit, fetch: () => new Promise(resolve => { finishSend = resolve; }) });
+  const added = [];
+  config.process.on('newListener', name => added.push(name));
   init(config);
+  assert.deepEqual(added, []);
   assert.equal(config.process.listenerCount('uncaughtException'), 1);
   assert.equal(config.process.listenerCount('unhandledRejection'), 1);
   config.process.emit('uncaughtException', new Error('fatal'));
