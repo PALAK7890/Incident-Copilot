@@ -29,6 +29,7 @@
   },
   "workspaces": [
     "sdk",
-    "demo"
+    "demo",
+    "web"
   ]
 }
