@@ -94,6 +94,76 @@ The prompt prioritizes matching files, truncates long patches, and drops lower-r
 
 If a rerun produces the same prompt, the worker reuses the cached result and reapplies it to the new shortlist. Incident detail includes `llmStatus`, `llmError`, `llmSummary`, `llmRootCause`, and `rankedAt`. Each suspect includes `deterministicScore` (the existing `score`), `llmConfidence`, `finalScore`, `llmReasoning`, and `citations`. With the default deterministic weight of 0.4, the final score is `0.4 × deterministic score + 0.6 × model confidence`, rounded to four decimals. Unmentioned commits receive zero model confidence. Equal final scores are ordered by higher deterministic score, then by newer commit time.
 
+## SDK
+
+`incident-copilot-sdk` is a plain JavaScript ESM package for Node 18 and later. From this checkout, `npm ci` links the SDK for the demo. To install it in another application, create a tarball from the repository root, then install that tarball in the application's directory.
+
+```sh
+npm pack --workspace incident-copilot-sdk --pack-destination /tmp
+# In the consuming application
+npm install /tmp/incident-copilot-sdk-0.1.0.tgz
+```
+
+Initialize once at startup. Put the SDK middleware after the Express routes and before the application's final error handler.
+
+```js
+import { init, captureException, expressErrorHandler } from 'incident-copilot-sdk';
+
+init({
+  apiKey: process.env.INCIDENT_COPILOT_KEY,
+  endpoint: process.env.INCIDENT_COPILOT_ENDPOINT,
+  release: process.env.RELEASE,
+  environment: process.env.NODE_ENV,
+});
+
+// In a catch block for an error handled by your application
+await captureException(new Error('Payment provider timed out'), { environment: 'staging' });
+
+// After app.get(...), app.post(...), etc.
+app.use(expressErrorHandler());
+```
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `apiKey` | Required | Project bearer key returned by `npm run project:create`. |
+| `endpoint` | Required | Backend base URL, for example `http://127.0.0.1:3000`. The SDK appends `/events`. |
+| `release` | Omitted | Deployed Git SHA, branch, or tag. |
+| `environment` | Omitted | Deployment environment. Per-event metadata can override this and the release. |
+| `timeoutMs` | 3000 | Deadline per send in milliseconds. |
+| `dedupeWindowMs` | 60000 | Suppress an accepted stack's first five lines for this many milliseconds. Zero disables deduplication. |
+| `maxEventsPerMinute` | 30 | Maximum accepted send attempts per rolling minute. |
+| `maxQueue` | 100 | Maximum simultaneous pending sends. New events over the limit are dropped. |
+| `fetch`, `process`, `exit` | Node globals | Injectable transport, process emitter, and fatal-exit callback. |
+
+Delivery is best effort. `captureException` always resolves, including on timeout or rejection by the API. Each accepted event gets one attempt. The SDK redacts recognized credentials before transport and caps fields at the API limits. `getStats()` returns counts of successful sends, failures, and drops due to deduplication, rate limiting, or queue capacity.
+
+An uncaught exception starts capture, waits up to two seconds for pending sends, and calls `exit(1)`. The unhandled-rejection listener reports the reason and makes no exit call. Node's default `throw` mode escalates a rejection when no rejection listener exists, so installing this listener affects that default. Applications using `--unhandled-rejections=strict` can also enter the fatal exception path.
+
+For graceful shutdown, stop accepting application requests, `await flush()`, then call `close()`. A flush deadline limits the wait and outstanding sends keep their own delivery deadlines. Closing detaches the SDK listeners and cancels pending sends. Reinitialization replaces the configuration, cancels previous sends, and starts fresh counters.
+
+## Demo app
+
+The payments demo listens on port 3001 by default. Start the backend and create a project with the setup commands above. Supply the resulting key through `INCIDENT_COPILOT_KEY` and set `INCIDENT_COPILOT_ENDPOINT=http://127.0.0.1:3000` in the demo process environment. Optional variables are `DEMO_PORT`, `RELEASE`, and `NODE_ENV`. A Git checkout supplies its current HEAD as the release when `RELEASE` is unset.
+
+| `DEMO_BUG` | Route | Expected result |
+| --- | --- | --- |
+| Unset | `GET /health` or `GET /orders/1` | HTTP 200, health or order JSON |
+| `null-deref` | `GET /orders/1` | HTTP 500, `getOrder` reads an absent customer's name |
+| `bad-json` | `GET /orders/1` | HTTP 500, `readPaymentConfig` parses malformed JSON |
+| `not-a-function` | `GET /orders/1` | HTTP 500, `authorizePayment` calls an undefined gateway method |
+| `async-reject` | `POST /refunds/1` | HTTP 202, then an unhandled provider rejection from `submitRefund` |
+
+For a healthy run, execute `npm start --workspace incident-copilot-payments-demo`. To trigger a bug, set the same mode in the server and trigger terminals. For example, run these commands in separate terminals:
+
+```sh
+DEMO_BUG=null-deref npm start --workspace incident-copilot-payments-demo
+DEMO_BUG=null-deref npm run trigger --workspace incident-copilot-payments-demo -- 3
+```
+
+Restart the demo with the desired mode from the table. The trigger sends three requests by default, accepts a positive count, and uses `DEMO_URL` or the local demo port. Repeated hits within the default deduplication window usually produce one stored event.
+
+To investigate against a real repository, create the Incident Copilot project with its GitHub `owner/repository`. Commit and push the buggy change, deploy that revision with `RELEASE` set to its full SHA, and hit the corresponding route. Use your project bearer key to list `GET /incidents` and inspect `GET /incidents/:id` as analysis progresses. GitHub analysis needs the backend's `GITHUB_TOKEN`. The demo's `src/*.js` stack paths match repository paths such as `demo/src/orders.js`.
+
 ## Verify
 
 Run `npm test` to compile and test the service. With `DATABASE_URL` configured and the migration applied, it also exercises the Express API against PostgreSQL. GitHub Actions runs both sets of checks.
