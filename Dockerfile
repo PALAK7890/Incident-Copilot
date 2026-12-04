@@ -18,6 +18,7 @@ ENV NODE_ENV=production PORT=3000
 COPY --from=build /app/dist/ dist/
 COPY --from=production-deps /app/node_modules/ node_modules/
 COPY db/ db/
+RUN install -d -m 0700 -o node -g node /home/node/.ssh
 USER node
 EXPOSE ${PORT}
 HEALTHCHECK --interval=10s --timeout=4s --start-period=5s --retries=5 \
