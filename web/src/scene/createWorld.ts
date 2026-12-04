@@ -31,7 +31,7 @@ export function createWorld(container: HTMLElement, options: Options) {
   const scene = new T.Scene();
   scene.background = new T.Color('#071318');
   scene.fog = new T.FogExp2('#071318', 0.012);
-  const grid = new T.GridHelper(240, 120, '#2f7f88', '#1b4a52');
+  const grid = new T.GridHelper(60, 30, '#2f7f88', '#1b4a52');
   grid.position.y = -0.58;
   scene.add(grid, new T.AmbientLight('#e6f2f2', 1.8));
   const light = new T.DirectionalLight('#e6f2f2', 2);
