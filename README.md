@@ -18,6 +18,88 @@ npm start
 
 The project command prints a project ID and a randomly generated API key. Save the key when it is printed. The database stores only its SHA-256 hash. The GitHub repository argument is optional and records the repository used for analysis.
 
+## Deploying
+
+Run the API and its background worker in one Node 22 container, store incidents and worker state in PostgreSQL with pgvector, and serve the dashboard as static files. Only the API connects to PostgreSQL. The browser sends its project bearer key directly to the endpoint entered in **Connect a project**.
+
+### Render and Netlify
+
+1. Import this repository into **Netlify**. Build from the repository root, set `NODE_VERSION=22`, use `npm run build --workspace incident-copilot-web` as the build command, and publish `web/dist`. Deploy the site and copy its HTTPS origin without a trailing slash. Vite copies the SPA fallback and security headers from `web/public`. The static build needs no credentials or API URL. [Netlify monorepos](https://docs.netlify.com/build/configure-builds/monorepos/)
+2. Create **Render Postgres** (PostgreSQL 17) and copy its internal database URL. Create the API in the same Render region. The migration runner enables the `vector` extension. If the application role lacks permission, ask a database administrator to run `CREATE EXTENSION IF NOT EXISTS vector;` in that database and rerun the migration. [Render Postgres connections](https://render.com/docs/postgresql-creating-connecting) · [Supported extensions](https://render.com/docs/postgresql-extensions)
+3. In Render, create a **Web Service** from this repository with the **Docker** runtime, the repository root as build context and `./Dockerfile`. Choose an instance that supports a pre-deploy command and shell access. In the service environment, set `DATABASE_URL` to the internal connection string and `CORS_ORIGINS` to the Netlify origin. Set optional integration credentials through Render's environment settings. The image sets `NODE_ENV=production` and honors Render's `PORT`. [Docker on Render](https://render.com/docs/docker)
+4. Set the pre-deploy command to `node dist/src/migrate.js` and the health check path to `/health`. Keep the image's default start command and deploy. Check that `curl -fsS https://YOUR-SERVICE.onrender.com/health` returns `{"status":"ok"}`. The migration command is repeatable and uses a database lock to serialize concurrent releases. [Render deploys](https://render.com/docs/deploys)
+5. Create the first project from a private shell on the deployed instance with `node dist/src/create-project.js "Payments" OWNER/REPO`. Supply the repository whose changes should be investigated. The command returns the project ID and the plaintext key once. To capture it directly into a private file on your workstation, use Render's SSH destination as shown below. Import the result into your secret manager, then remove the temporary file. Run key creation interactively, keeping it out of build, deploy and CI logs. [Render shell access](https://render.com/docs/ssh)
+6. Configure your service's SDK with the Render HTTPS URL as `endpoint` and the project key as `apiKey`. The payments demo reads `INCIDENT_COPILOT_ENDPOINT` and `INCIDENT_COPILOT_KEY`. On Netlify, open **Connect a project** and enter the same endpoint and project key. Trigger an event and confirm that it appears on the next dashboard poll. Keep the database URL and provider tokens on the server.
+
+```sh
+# Run in your local shell after setting RENDER_SSH_DESTINATION from Render's Connect menu.
+(umask 077
+ credentials_file=$(mktemp)
+ if ssh -T "$RENDER_SSH_DESTINATION" 'cd /app && node dist/src/create-project.js "Payments" OWNER/REPO' > "$credentials_file"; then
+   printf 'Import the project credentials from %s into your secret manager.\n' "$credentials_file"
+ else
+   rm -f "$credentials_file"
+   exit 1
+ fi)
+```
+
+Provider pricing and free-tier limits change. Check Render and Netlify's current plans for database capacity, worker uptime, build limits, pre-deploy commands and shell access.
+
+### Runtime settings
+
+| Name | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `NODE_ENV` | Yes for production validation | `production` in the image | Validates deployment settings before opening a connection or listening. |
+| `DATABASE_URL` | Yes | Unset | PostgreSQL connection string beginning with `postgres://` or `postgresql://`. |
+| `PORT` | No | `3000` | API and container health-check port, from 1 to 65535. |
+| `CORS_ORIGINS` | Yes in production | Unset | Comma-separated, exact HTTP(S) browser origins, including non-default ports. Paths, trailing slashes and wildcards are rejected in production. |
+| `GITHUB_TOKEN` | No | Unset | Fine-grained token with read access to repository contents. Enables the background analysis worker. |
+| `LLM_API_KEY` | No | Unset | Anthropic key for optional model review of the deterministic shortlist. |
+| `ANALYSIS_DAILY_LLM_LIMIT` | No | `100` | Maximum successfully model-ranked incidents per project per UTC day. Zero disables new paid reviews. |
+| `ANALYSIS_POLL_MS` | No | `5000` | Worker polling interval in milliseconds. Zero disables polling. |
+| `ANALYSIS_LOOKBACK_DAYS` | No | `7` | Commit search window before the first occurrence. |
+| `ANALYSIS_MAX_COMMITS` | No | `30` | Maximum candidate commits to fetch, up to 100. |
+| `ANALYSIS_TOP_N` | No | `5` | Maximum deterministic suspects to store. |
+| `LLM_MODEL` | No | `claude-sonnet-5-5` | Model identifier sent to Anthropic. Select a model available to your account. |
+| `LLM_TIMEOUT_MS` | No | `30000` | Deadline for each model request in milliseconds. |
+| `LLM_MAX_TOKENS` | No | `1500` | Maximum output tokens per response. |
+| `LLM_MAX_SUSPECTS` | No | `5` | Maximum candidates in a model review. |
+| `LLM_MAX_PROMPT_CHARS` | No | `24000` | Model input character budget. |
+| `LLM_DETERMINISTIC_WEIGHT` | No | `0.4` | Deterministic weight in the blended score, from 0 to 1. |
+
+The daily cap counts incidents that completed a paid ranking. Concurrent workers serialize paid reviews within each project. Replaying a cached prompt makes no model call and consumes no new slot. At the limit, the detail response reports `llmStatus: "skipped"` and `llmError: "daily_limit"` and retains the deterministic suspects. Failed requests and the existing response-repair retry can still incur provider charges. Use the provider's own spending controls for a monetary ceiling.
+
+### Running the production stack with Compose
+
+Create a private, gitignored `.env.production` containing `POSTGRES_PASSWORD`, `DATABASE_URL` and `CORS_ORIGINS` from the table. Generate a URL-safe database password in a secret manager and use it in both database settings. The Compose database host is `db`, port `5432`, user `incident` and database `incident_copilot`. For example, the connection-string format is `postgres://incident:<url-safe-password>@db:5432/incident_copilot`. Add optional server settings there. Protect the file with `chmod 600 .env.production`.
+
+```sh
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build --wait
+curl -fsS http://127.0.0.1:3000/health
+
+# Run the same image's migration command independently.
+docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate
+
+# Capture this command's one-time output privately when creating a project.
+docker compose --env-file .env.production -f docker-compose.prod.yml exec -T backend \
+  node dist/src/create-project.js "Payments" OWNER/REPO
+```
+
+Compose keeps the database on its internal network, persists data in a named volume, waits for database health and successful migration, and binds the API to loopback. For a remote self-hosted installation, terminate HTTPS at a reverse proxy pointing to that listener.
+
+| Additional setting | Required | Default | Scope and purpose |
+| --- | --- | --- | --- |
+| `POSTGRES_PASSWORD` | Yes for bundled Compose database | Unset | Sets the initial database role password on a new volume. |
+| `INCIDENT_ENV_FILE` | No | `.env.production` | Backend runtime env file. When using a custom path, export this value and pass the same path to Compose's `--env-file`. |
+| `INCIDENT_IMAGE` | No | `incident-copilot:production` | Local Compose image name and tag. |
+| `NODE_VERSION` | Set on Netlify | Set to `22` | Build-time Node major for the dashboard. |
+| `INCIDENT_COPILOT_ENDPOINT`, `INCIDENT_COPILOT_KEY` | Yes for the demo | Unset | Deployed API base URL and project bearer key used by the demo SDK. |
+| `RELEASE` | No | Current Git SHA if available | Demo application's deployed revision. |
+| `DEMO_PORT`, `DEMO_BUG`, `DEMO_URL` | No | `3001`, healthy, local demo URL | Demo listener, failure mode and trigger target. |
+| `EVAL_PRICE_IN_PER_MTOK`, `EVAL_PRICE_OUT_PER_MTOK` | No | Unset | Offline evaluation report inputs for optional per-million-token cost estimates. |
+
+**Key rotation.** Each project has one active key hash. To retain incident history, generate a replacement with the service's `createKey()` helper and use `hashKey()` to update that project's `projects.api_key_hash` in a parameterized transaction. Coordinate the cutover with every SDK producer and dashboard tab because the old key stops authenticating as soon as the transaction commits. Store and distribute the replacement through your secret manager. For GitHub and Anthropic credentials, set the replacement on the Render service, redeploy, verify analysis, and revoke the old provider credential.
+
 ## Send an error
 
 Set `INCIDENT_API_KEY` to the key from the previous step, then run:
