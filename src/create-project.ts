@@ -14,6 +14,10 @@ try {
     [name.trim(), hashKey(apiKey), repository ?? null],
   );
   console.log(JSON.stringify({ projectId: result.rows[0].id, apiKey }));
+} catch (error) {
+  if (process.env.NODE_ENV !== 'production') throw error;
+  console.error('Project creation failed. Check database connectivity and migrations.');
+  process.exitCode = 1;
 } finally {
   await pool.end();
 }

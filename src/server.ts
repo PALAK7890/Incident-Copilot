@@ -14,28 +14,38 @@ if (process.env.NODE_ENV === 'production') {
   }
 }
 
-const config = analysisConfig();
-const token = process.env.GITHUB_TOKEN?.trim();
-const apiKey = process.env.LLM_API_KEY?.trim();
-const llm = apiKey ? createLlmClient({ apiKey, ...config.llm }) : null;
-const pool = connect();
-await pool.query('SELECT 1');
+async function start() {
+  const config = analysisConfig();
+  const token = process.env.GITHUB_TOKEN?.trim();
+  const apiKey = process.env.LLM_API_KEY?.trim();
+  const llm = apiKey ? createLlmClient({ apiKey, ...config.llm }) : null;
+  const pool = connect();
+  await pool.query('SELECT 1');
 
-const stopWorker = token
-  ? startWorker({ db: pool, github: new GitHubClient({ token }), config, llm })
-  : undefined;
-if (!token && config.pollMs !== 0 && process.env.NODE_ENV !== 'production') console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
+  const stopWorker = token
+    ? startWorker({ db: pool, github: new GitHubClient({ token }), config, llm })
+    : undefined;
+  if (!token && config.pollMs !== 0 && process.env.NODE_ENV !== 'production') console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
 
-const port = Number(process.env.PORT ?? 3000);
-const server = createApp(pool).listen(port, () => {
-  console.log(`Incident Copilot listening on port ${port}`);
-});
+  const port = Number(process.env.PORT ?? 3000);
+  const server = createApp(pool).listen(port, () => {
+    console.log(`Incident Copilot listening on port ${port}`);
+  });
 
-pool.on('error', (error) => console.error('Idle database connection failed', error.name));
+  pool.on('error', (error) => console.error('Idle database connection failed', error.name));
 
-function shutdown() {
-  const workerStopped = stopWorker?.();
-  server.close(() => void Promise.resolve(workerStopped).then(() => pool.end()));
+  function shutdown() {
+    const workerStopped = stopWorker?.();
+    server.close(() => void Promise.resolve(workerStopped).then(() => pool.end()));
+  }
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
 }
-process.once('SIGINT', shutdown);
-process.once('SIGTERM', shutdown);
+
+try {
+  await start();
+} catch (error) {
+  if (process.env.NODE_ENV !== 'production') throw error;
+  console.error('Production startup failed. Check DATABASE_URL and worker settings.');
+  process.exit(1);
+}

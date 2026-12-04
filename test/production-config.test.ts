@@ -66,3 +66,12 @@ test('D9 invalid production settings exit one before connecting or listening', (
   for (const variable of ['PORT', 'DATABASE_URL', 'CORS_ORIGINS']) assert.ok(result.stderr.includes(variable));
   assert.doesNotMatch(result.stdout + result.stderr, /listening|private-invalid-port|ECONNREFUSED/);
 });
+
+test('production startup does not print a malformed connection string from the database driver', () => {
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/server.js', import.meta.url))], {
+    env: { ...env, DATABASE_URL: 'postgres://private-sentinel@[invalid' }, encoding: 'utf8', timeout: 5000,
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /DATABASE_URL/);
+  assert.doesNotMatch(result.stdout + result.stderr, /private-sentinel/);
+});
