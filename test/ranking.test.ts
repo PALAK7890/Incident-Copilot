@@ -48,8 +48,8 @@ test('model ranking pipeline with real postgresql and injected clients', {
     },
   });
 
-  async function fixture(entries = commits) {
-    const key = await project();
+  async function fixture(entries = commits, existingKey?: string) {
+    const key = existingKey ?? await project();
     const response = await request('/events', key, 'POST', {
       message: 'Checkout failed',
       stackTrace: 'TypeError: Checkout failed\n at pay (src/pay.js:42:7)\n at cart (src/cart.js:42:7)',
@@ -62,9 +62,99 @@ test('model ranking pipeline with real postgresql and injected clients', {
     return {
       id, key, analyze, inspect: () => detail(key, id),
       trigger: (caller = key) => request('/incidents/' + id + '/analyze', caller, 'POST'),
-      rank: (llm: LlmClient | null = validLlm) => runRankingOnce({ db, github, llm, config }),
+      rank: (llm: LlmClient | null = validLlm, dailyLlmLimit = config.dailyLlmLimit) =>
+        runRankingOnce({ db, github, llm, config: { ...config, dailyLlmLimit } }),
     };
   }
+
+  async function seedUsage(id: string, count: number, yesterday = false) {
+    await db.query(
+      `INSERT INTO incidents (project_id, fingerprint, message, first_seen, last_seen, event_count,
+         status, analysis_status, llm_status, ranked_at)
+       SELECT project_id, gen_random_uuid()::text, 'prior review', now(), now(), 1, 'resolved', 'done', 'done',
+         CASE WHEN $3 THEN date_trunc('day', now(), 'UTC') - interval '1 second' ELSE now() END
+       FROM incidents CROSS JOIN generate_series(1, $2::int) WHERE id = $1`, [id, count, yesterday],
+    );
+  }
+
+  await t.test('D10 two successful reviews today prevent a third paid review', async t => {
+    const incident = await fixture();
+    await seedUsage(incident.id, 2);
+    const complete = t.mock.fn(validLlm.complete);
+    await incident.rank({ complete }, 2);
+    const result = await incident.inspect();
+    assert.equal(result.llmStatus, 'skipped');
+    assert.equal(result.llmError, 'daily_limit');
+    assert.equal(complete.mock.callCount(), 0);
+  });
+
+  await t.test('D11 a review before midnight UTC does not spend today’s allowance', async t => {
+    const incident = await fixture();
+    await seedUsage(incident.id, 1, true);
+    const complete = t.mock.fn(validLlm.complete);
+    await incident.rank({ complete }, 1);
+    assert.equal(complete.mock.callCount(), 1);
+    assert.equal((await incident.inspect()).llmStatus, 'done');
+  });
+
+  await t.test('D12 projects have independent allowances', async t => {
+    const other = await fixture();
+    await other.rank(validLlm, 1);
+    const incident = await fixture();
+    const complete = t.mock.fn(validLlm.complete);
+    await incident.rank({ complete }, 1);
+    assert.equal(complete.mock.callCount(), 1);
+    assert.equal((await incident.inspect()).llmStatus, 'done');
+  });
+
+  await t.test('D13 zero prevents the first paid review', async t => {
+    const incident = await fixture();
+    const complete = t.mock.fn(validLlm.complete);
+    await incident.rank({ complete }, 0);
+    assert.equal(complete.mock.callCount(), 0);
+    assert.equal((await incident.inspect()).llmError, 'daily_limit');
+  });
+
+  await t.test('D14 a cache replay bypasses the cap and consumes no new daily slot', async t => {
+    const incident = await fixture();
+    await incident.rank();
+    await db.query("UPDATE incidents SET ranked_at = now() - interval '1 day', llm_last_paid_at = now() - interval '1 day' WHERE id = $1", [incident.id]);
+    await incident.trigger();
+    await incident.analyze();
+    const complete = t.mock.fn(validLlm.complete);
+    await incident.rank({ complete }, 0);
+    assert.equal(complete.mock.callCount(), 0);
+    assert.equal((await incident.inspect()).llmStatus, 'done');
+    await request('/incidents/' + incident.id + '/resolve', incident.key, 'POST');
+    const next = await fixture(commits, incident.key);
+    await next.rank({ complete }, 1);
+    assert.equal(complete.mock.callCount(), 1);
+    assert.equal((await next.inspect()).llmStatus, 'done');
+  });
+
+  await t.test('D15 a budget skip preserves deterministic ranks and suspect evidence', async () => {
+    const incident = await fixture();
+    const before = await incident.inspect();
+    await incident.rank(validLlm, 0);
+    const after = await incident.inspect();
+    assert.equal(after.llmError, 'daily_limit');
+    assert.deepEqual(after.suspects, before.suspects);
+    assert.deepEqual(after.analysisStatus, before.analysisStatus);
+  });
+
+  await t.test('concurrent workers cannot both spend the final project slot', async t => {
+    const first = await fixture();
+    await request('/incidents/' + first.id + '/resolve', first.key, 'POST');
+    const second = await fixture(commits, first.key);
+    const complete = t.mock.fn(async () => {
+      await new Promise(resolve => setTimeout(resolve, 30));
+      return reply;
+    });
+    await Promise.all([first.rank({ complete }, 1), second.rank({ complete }, 1)]);
+    assert.equal(complete.mock.callCount(), 1);
+    const statuses = [(await first.inspect()).llmStatus, (await second.inspect()).llmStatus];
+    assert.deepEqual(statuses.sort(), ['done', 'skipped']);
+  });
 
   await t.test('69: promotes the strongest model suspect and shows evidence in the api', async () => {
     const incident = await fixture();
