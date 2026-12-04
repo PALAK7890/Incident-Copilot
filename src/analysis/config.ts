@@ -13,12 +13,14 @@ const configSchema = z.object({
   LLM_MAX_TOKENS: integerSetting(1500),
   LLM_MAX_SUSPECTS: integerSetting(5, 2_147_483_647),
   LLM_MAX_PROMPT_CHARS: integerSetting(24000),
+  ANALYSIS_DAILY_LLM_LIMIT: z.coerce.number().int().nonnegative().default(100).catch(100),
   ANALYSIS_TOP_N: z.coerce.number().int().min(1).default(5),
 });
 
 export function analysisConfig(env: NodeJS.ProcessEnv = process.env) {
   const values = configSchema.parse(env);
   return {
+    dailyLlmLimit: values.ANALYSIS_DAILY_LLM_LIMIT,
     pollMs: values.ANALYSIS_POLL_MS,
     lookbackDays: values.ANALYSIS_LOOKBACK_DAYS,
     maxCommits: values.ANALYSIS_MAX_COMMITS,
