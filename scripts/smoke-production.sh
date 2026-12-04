@@ -22,10 +22,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# D18 Inspect the shipping application, including production dependencies.
-docker run --rm --entrypoint sh "$INCIDENT_IMAGE" -ec '
+# D18 Inspect the whole image filesystem. The default runtime user is checked separately.
+docker run --rm --user 0 --entrypoint sh "$INCIDENT_IMAGE" -ec '
   test -f /app/dist/src/server.js && test -f /app/dist/src/migrate.js && test -d /app/db
-  test -z "$(find /app \( -name ".env*" -o -name test -o -name tests -o -name __tests__ -o -path "*/eval/recordings" \) -print -quit)"
+  test -z "$(find / -xdev \( -name ".env" -o -name ".env.*" -o \( -type d \( -name test -o -name tests -o -name __tests__ -o -path "*/eval/recordings" \) \) \) -print -quit)"
   test ! -e /app/node_modules/typescript && test ! -e /app/node_modules/three
 '
 
