@@ -14,8 +14,11 @@ export class ApiError extends Error {
 }
 
 export function normalizeEndpoint(input: string) {
+  const address = input.trim();
+  if (!/^https?:\/\/[^/\s]/i.test(address) || /[\\\s]/.test(address))
+    throw new Error('Enter a complete HTTP or HTTPS endpoint.');
   let url: URL;
-  try { url = new URL(input.trim()); } catch { throw new Error('Enter a complete HTTP or HTTPS endpoint.'); }
+  try { url = new URL(address); } catch { throw new Error('Enter a complete HTTP or HTTPS endpoint.'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
     throw new Error('Use an HTTP or HTTPS endpoint without credentials, query or fragment.');
   return url.href.replace(/\/+$/, '');

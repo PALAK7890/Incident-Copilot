@@ -48,6 +48,6 @@ test('W23 actions use the real POST paths and distinguish conflicts',async()=>{
 });
 test('W24 endpoint validation runs before making requests',()=>{
   expect(normalizeEndpoint(connection.endpoint+'///')).toBe(connection.endpoint);
-  for(const endpoint of ['javascript:alert(1)','file:///a','bad','https://name:pass@x.test','https://x.test/?key=x'])
+  for(const endpoint of ['javascript:alert(1)','file:///a','bad','http:/host','https:host','https:////host','https://name:pass@x.test','https://x.test/?key=x'])
     expect(()=>createApiClient({...connection,endpoint})).toThrow();
 });
