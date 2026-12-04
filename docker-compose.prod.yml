@@ -1,0 +1,50 @@
+name: incident-copilot-prod
+
+x-api-image: &api-image
+  image: ${INCIDENT_IMAGE:-incident-copilot:production}
+  build: .
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: incident_copilot
+      POSTGRES_USER: incident
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the production env file}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U incident -d incident_copilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *api-image
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the production env file}
+    command: ["node", "dist/src/migrate.js"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  backend:
+    <<: *api-image
+    env_file: ${INCIDENT_ENV_FILE:-.env.production}
+    environment:
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${PORT:-3000}:${PORT:-3000}"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  data:
