@@ -62,3 +62,13 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the production image
+        run: docker build -t incident-copilot:smoke .
+      - name: Check image contents and boot the production stack
+        run: scripts/smoke-production.sh
