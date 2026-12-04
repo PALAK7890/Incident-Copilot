@@ -1,4 +1,4 @@
-import { requirePgvector } from './config/pgvector.js';
+import { PgvectorUnavailable, requirePgvector } from './config/pgvector.js';
 import { readdir, readFile } from 'node:fs/promises';
 import { connect, inTransaction } from './db.js';
 
@@ -19,7 +19,7 @@ try {
     }
   });
 } catch (error) {
-  const message = error instanceof Error && error.message.startsWith('pgvector is required.')
+  const message = error instanceof PgvectorUnavailable
     ? error.message : 'Database migration failed. Check connectivity, permissions and migration history.';
   console.error(message);
   process.exitCode = 1;
