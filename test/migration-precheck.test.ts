@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 test('D16 the migration CLI explains pgvector permissions and availability before running schema changes', () => {
-  const pgPath = createRequire(import.meta.url).resolve('pg');
+  const pgPath = import.meta.resolve('pg');
   for (const code of ['42501', '0A000', '58P01', 'available']) {
     // Substitute only the connection. Run the built entry point, transaction, and SQL file runner.
     const preload = `
