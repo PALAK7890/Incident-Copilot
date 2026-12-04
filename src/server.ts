@@ -1,9 +1,18 @@
+import { validateProductionConfig } from './config/production.js';
 import { analysisConfig } from './analysis/config.js';
 import { startWorker } from './analysis/worker.js';
 import { createLlmClient } from './llm/client.js';
 import { GitHubClient } from './github/client.js';
 import { createApp } from './app.js';
 import { connect } from './db.js';
+
+if (process.env.NODE_ENV === 'production') {
+  const { ok, errors } = validateProductionConfig(process.env);
+  if (!ok) {
+    for (const variable of errors) console.error('Invalid production configuration:', variable);
+    process.exit(1);
+  }
+}
 
 const config = analysisConfig();
 const token = process.env.GITHUB_TOKEN?.trim();
@@ -15,7 +24,7 @@ await pool.query('SELECT 1');
 const stopWorker = token
   ? startWorker({ db: pool, github: new GitHubClient({ token }), config, llm })
   : undefined;
-if (!token && config.pollMs !== 0) console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
+if (!token && config.pollMs !== 0 && process.env.NODE_ENV !== 'production') console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
 
 const port = Number(process.env.PORT ?? 3000);
 const server = createApp(pool).listen(port, () => {
