@@ -137,7 +137,8 @@ export function createApp(pool: Pool, memory = memoryConfig()) {
   });
 
   api.post('/incidents/:id/resolve', express.json({ limit: '32kb' }), async (req, res) => {
-    const body = resolution.safeParse(req.body === undefined ? {} : req.body);
+    const hasBody = Number(req.get('content-length')) > 0 || req.get('transfer-encoding') !== undefined;
+    const body = resolution.safeParse(req.body === undefined && !hasBody ? {} : req.body);
     if (!body.success) {
       res.status(400).json({ error: 'Invalid resolution details' });
       return;

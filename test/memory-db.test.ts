@@ -42,6 +42,10 @@ test('M18 resolve accepts optional redacted evidence within its project', pg, as
   assert.equal((await f.resolve(id,{note:'long'.repeat(251)})).status,400);
   assert.equal((await f.resolve(id,{fixCommitSha:'bad'})).status,400);
   assert.equal((await f.resolve(id,{},await f.project())).status,404);
+  const unparsed = await fetch(f.base + '/incidents/' + id + '/resolve', {method:'POST',
+    headers:{authorization:'Bearer ' + f.key,'content-type':'text/plain'},body:'unparsed note'});
+  assert.equal(unparsed.status,400);
+  assert.equal((await f.detail(f.key,id)).status,'open');
   const empty = await f.resolve(id);
   assert.equal(empty.status,200);
   assert.equal((await empty.json()).status,'resolved');
