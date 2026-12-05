@@ -92,6 +92,16 @@ test('model ranking pipeline with real postgresql and injected clients', {
     const got = await current.inspect();
     assert.equal(got.llmStatus,'done');
     assert.ok(!got.suspects.some((s: ApiSuspect) => s.commitSha === fix));
+
+    // M35: the same history can reuse the persisted review; editing it requires a new one.
+    let reviews = 0;
+    const countingClient = {async complete() { reviews++; return reply; }};
+    await current.trigger(); await current.analyze(); await current.rank(countingClient);
+    assert.equal(reviews,0);
+    await request('/incidents/' + previous.id + '/resolve',previous.key,'POST',{note:'Roll back the checkout change'});
+    await current.trigger(); await current.analyze(); await current.rank(countingClient);
+    assert.equal(reviews,1);
+    assert.equal((await current.inspect()).llmStatus,'done');
   });
 
   async function seedUsage(id: string, count: number, yesterday = false) {
