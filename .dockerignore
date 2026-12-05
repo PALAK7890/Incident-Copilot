@@ -13,6 +13,8 @@ test
 **/__tests__
 eval/recordings
 eval/report.*
+eval/memory-report.*
+eval/recordings-embed
 **/coverage
 **/reports
 *.log

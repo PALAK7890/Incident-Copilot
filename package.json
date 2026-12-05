@@ -15,7 +15,8 @@
     "test:compiled": "node --env-file-if-exists=.env --test dist/test/*.test.js sdk/test/*.test.js demo/test/*.test.js",
     "eval": "node --env-file-if-exists=.env dist/src/eval/cli.js",
     "eval:ci": "npm run eval -- --mode=deterministic --min-top3=0.78 --out=eval/report.md",
-    "eval:memory": "node --env-file-if-exists=.env dist/src/eval/memory/cli.js"
+    "eval:memory": "node --env-file-if-exists=.env dist/src/eval/memory/cli.js",
+    "eval:memory:ci": "npm run eval:memory -- --embedder=local --set=all --ci --out=eval/memory-report.md"
   },
   "dependencies": {
     "express": "^5.3.0",

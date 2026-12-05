@@ -14,10 +14,11 @@ export async function runCli(args: string[], env = process.env, io = {log: conso
   try {
     const { values } = parseArgs({ args, options: {
       set: {type:'string', default:'all'}, embedder: {type:'string', default:'local'}, sweep: {type:'boolean'},
-      out: {type:'string'}, recordings: {type:'string', default:'eval/recordings-embed'},
+      ci: {type:'boolean'}, out: {type:'string'}, recordings: {type:'string', default:'eval/recordings-embed'},
     }});
     const set = z.enum(['all','dev','heldout']).parse(values.set);
     const mode = z.enum(modes).parse(values.embedder);
+    if (values.ci && (set !== 'all' || mode !== 'local')) throw new Error('ci_requires_both_local_sets');
     if (set === 'heldout' && values.sweep) { io.error('Threshold sweeps require the dev set'); return 2; }
     if ((mode === 'live' || mode === 'record') && !env.EMBEDDING_API_KEY?.trim()) {
       io.error('EMBEDDING_API_KEY is required for live and record modes'); return 2;
@@ -41,6 +42,16 @@ export async function runCli(args: string[], env = process.env, io = {log: conso
       await writeFile(values.out.slice(0,-3) + '.json', JSON.stringify(report,null,2) + '\n');
     }
     io.log(md);
+    if (values.ci) {
+      const floors = {dev: 0.70, heldout: 0.57};
+      for (const name of selected) {
+        const r = report.sets[name]!;
+        if (r.recallAt3 < floors[name] || r.mrr < floors[name] || r.falsePositiveRate > 0.05) {
+          io.error('Memory retrieval gate failed for ' + name);
+          return 1;
+        }
+      }
+    }
     return 0;
   } catch (error) {
     io.error(error instanceof Error && error.message === 'replay_miss' ? 'replay_miss' : 'Invalid memory evaluation settings, fixture, recording or output.');
