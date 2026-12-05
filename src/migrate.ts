@@ -19,7 +19,9 @@ try {
     }
   });
 } catch (error) {
-  const message = error instanceof PgvectorUnavailable
+  const message = error instanceof Error && 'code' in error && error.code === 'P0406'
+    ? 'Cannot create the HNSW index. Check pgvector 0.5.0 or later and index permissions.'
+    : error instanceof PgvectorUnavailable
     ? error.message : 'Database migration failed. Check connectivity, permissions and migration history.';
   console.error(message);
   process.exitCode = 1;
