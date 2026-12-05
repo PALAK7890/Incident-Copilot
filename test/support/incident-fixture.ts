@@ -7,7 +7,7 @@ import pg from 'pg';
 import { createApp } from '../../src/app.js';
 import { createKey, hashKey } from '../../src/keys.js';
 
-export async function incidentFixture(t: TestContext) {
+export async function incidentFixture(t: TestContext, beforeMigration?: (name: string, db: pg.Pool) => Promise<void>) {
   const schema = 'incident_' + randomUUID().replaceAll('-', '');
   const connectionString = process.env.DATABASE_URL;
   const admin = new pg.Pool({ connectionString });
@@ -24,6 +24,7 @@ export async function incidentFixture(t: TestContext) {
   const directory = new URL('../../../db/', import.meta.url);
   for (const migration of (await readdir(directory)).sort()) {
     if (/^\d{3}_[\w-]+\.sql$/.test(migration)) {
+      await beforeMigration?.(migration, db);
       await db.query(await readFile(new URL(migration, directory), 'utf8'));
     }
   }
