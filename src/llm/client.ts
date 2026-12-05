@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { LlmProvider } from '../config/provider.js';
 import { LlmError } from './error.js';
 
 interface Prompt {
@@ -15,45 +16,63 @@ export interface LlmClient {
   complete(prompt: Prompt, onUsage?: (usage: TokenUsage) => void): Promise<string>;
 }
 
-const content = z.object({
-  usage: z.object({ input_tokens: z.number().int().nonnegative(), output_tokens: z.number().int().nonnegative() }).optional(),
+const tokens = z.number().int().nonnegative();
+const anthropicMessage = z.object({
+  usage: z.object({ input_tokens: tokens, output_tokens: tokens }).optional(),
   content: z.array(z.object({ type: z.string(), text: z.unknown().optional() })),
 });
+const groqCompletion = z.object({
+  usage: z.object({ prompt_tokens: tokens, completion_tokens: tokens }).optional(),
+  choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })),
+});
+
+function readReply(provider: LlmProvider, data: unknown, onUsage?: (usage: TokenUsage) => void) {
+  if (provider === 'groq') {
+    const { choices, usage } = groqCompletion.parse(data);
+    if (usage) onUsage?.({ inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens });
+    return choices[0]?.message.content ?? '';
+  }
+  const { content, usage } = anthropicMessage.parse(data);
+  if (usage) onUsage?.({ inputTokens: usage.input_tokens, outputTokens: usage.output_tokens });
+  return content.flatMap(block => block.type === 'text' && typeof block.text === 'string' ? [block.text] : []).join('\n');
+}
 
 export function createLlmClient(options: {
-  apiKey: string; model: string; maxTokens: number; timeoutMs: number; fetch?: typeof fetch;
+  provider?: LlmProvider; apiKey: string; model: string; maxTokens: number; timeoutMs: number; fetch?: typeof fetch;
 }): LlmClient {
+  const provider = options.provider ?? 'anthropic';
+  const groq = provider === 'groq';
+  if ((groq && options.apiKey.startsWith('sk-ant-')) || (!groq && options.apiKey.startsWith('gsk_')))
+    throw new Error('The API key does not match LLM_PROVIDER');
+
+  const endpoint = groq ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.anthropic.com/v1/messages';
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (groq) headers.authorization = 'Bearer ' + options.apiKey;
+  else {
+    headers['x-api-key'] = options.apiKey;
+    headers['anthropic-version'] = '2023-06-01';
+  }
   return {
     async complete({ system, user }, onUsage) {
       try {
-        const response = await (options.fetch ?? fetch)('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: {
-            'x-api-key': options.apiKey,
-            'anthropic-version': '2023-06-01',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: options.model, max_tokens: options.maxTokens, system,
-            messages: [{ role: 'user', content: user }],
-          }),
-          redirect: 'error',
-          signal: AbortSignal.timeout(options.timeoutMs),
+        const body = groq ? {
+          model: options.model, max_completion_tokens: options.maxTokens, response_format: { type: 'json_object' },
+          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+        } : {
+          model: options.model, max_tokens: options.maxTokens, system, messages: [{ role: 'user', content: user }],
+        };
+        const response = await (options.fetch ?? fetch)(endpoint, {
+          method: 'POST', headers, body: JSON.stringify(body),
+          redirect: 'error', signal: AbortSignal.timeout(options.timeoutMs),
         });
         if (!response.ok) throw LlmError.fromStatus(response.status);
-
-        const data = content.parse(await response.json());
-        if (data.usage) onUsage?.({ inputTokens: data.usage.input_tokens, outputTokens: data.usage.output_tokens });
-        const text = data.content.flatMap((block) =>
-          block.type === 'text' && typeof block.text === 'string' ? [block.text] : [],
-        ).join('\n');
+        const text = readReply(provider, await response.json(), onUsage);
         if (!text.trim()) throw new LlmError('empty_response');
         return options.apiKey ? text.replaceAll(options.apiKey, '[REDACTED]') : text;
       } catch (error) {
         if (error instanceof LlmError) throw new LlmError(error.code);
-        if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+        if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
           throw new LlmError('timeout');
-        }
         throw new LlmError('http_error');
       }
     },

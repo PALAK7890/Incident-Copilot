@@ -1,3 +1,4 @@
+import { providers } from './config/provider.js';
 import { validateProductionConfig } from './config/production.js';
 import { analysisConfig } from './analysis/config.js';
 import { startWorker } from './analysis/worker.js';
@@ -17,8 +18,8 @@ if (process.env.NODE_ENV === 'production') {
 async function start() {
   const config = analysisConfig();
   const token = process.env.GITHUB_TOKEN?.trim();
-  const apiKey = process.env.LLM_API_KEY?.trim();
-  const llm = apiKey ? createLlmClient({ apiKey, ...config.llm }) : null;
+  const apiKey = process.env[providers[config.llmProvider].keyEnv]?.trim();
+  const llm = apiKey ? createLlmClient({ apiKey, provider: config.llmProvider, ...config.llm }) : null;
   const pool = connect();
   await pool.query('SELECT 1');
 
