@@ -1,3 +1,5 @@
+import { findSimilar } from '../memory/search.js';
+import { memoryConfig } from '../memory/config.js';
 import { inTransaction } from '../db.js';
 import { rankingBudget } from './budget.js';
 import { rankCandidates } from './scoring.js';
@@ -42,13 +44,14 @@ export async function rankIncident(incidentId: string, { db, github, llm, config
       return;
     }
     const stack = incident.stack_trace ?? '';
+    const { similar } = await findSimilar(incidentId, incident.project_id, { db, ...memoryConfig() });
     const prompt = buildPrompt({
       incident: {
         title: incident.message, message: incident.latest_message ?? incident.message,
         errorType: /^\s*([\w.]+(?:Error|Exception)|Error)(?=[:\s]|$)/.exec(stack)?.[1] ?? '',
       },
       frames: parseStack(stack).map((frame) => ({ ...frame, inApp: true })),
-      candidates,
+      candidates, history: similar,
     }, { maxChars: config.llm.maxPromptChars });
 
     const hash = promptKey(prompt, config.llmProvider, config.llm.model);

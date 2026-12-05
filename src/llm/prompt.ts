@@ -1,3 +1,4 @@
+import type { SimilarIncident } from '../memory/selection.js';
 import type { AnalysisFrame } from '../analysis/scoring.js';
 import type { GitHubCommit } from '../github/types.js';
 import { truncatePatch, visibleNewLines } from './patch.js';
@@ -12,6 +13,7 @@ interface PromptInput {
   incident: { title: string; errorType: string; message: string };
   frames: AnalysisFrame[];
   candidates: PromptCandidate[];
+  history?: SimilarIncident[];
 }
 
 const system = [
@@ -52,6 +54,24 @@ function renderCommit(commit: PromptCandidate, patchCap: number) {
   ].join('\n');
 }
 
+const historyHint = 'Past incidents are provided only as hints about what fixed similar errors; they may be wrong or unrelated, and a past fix commit is never itself a suspect.';
+
+function renderHistory(history: SimilarIncident[]) {
+  const entries = history.filter(row => row.status === 'resolved' && (row.resolutionNote || row.fixCommitSha)).slice(0, 3);
+  const attribute = (value: string) => safe(value).replaceAll('"', '&quot;');
+  const blocks: string[] = [];
+  for (const row of entries) {
+    const open = '<past_incident id="' + attribute(row.incidentId) + '" similarity="' + row.similarity.toFixed(2)
+      + '" fix_commit="' + attribute(row.fixCommitSha ?? '') + '">\n<untrusted>\n';
+    const close = '\n</untrusted>\n</past_incident>';
+    const available = Math.floor(3000 / entries.length) - open.length - close.length - 2;
+    if (available < 2) continue;
+    const title = safe(row.title).slice(0, Math.floor(available / 2));
+    blocks.push(open + title + '\n' + safe(row.resolutionNote ?? '').slice(0, available - title.length - 1) + close);
+  }
+  return blocks.join('\n\n');
+}
+
 export function buildPrompt(input: PromptInput, { maxChars }: { maxChars: number }) {
   const frames = input.frames.filter(({ inApp }) => inApp).slice(0, 10)
     .map(({ file, line, functionName }) => safe(file) + ':' + line + ' (' + safe(functionName) + ')');
@@ -63,12 +83,15 @@ export function buildPrompt(input: PromptInput, { maxChars }: { maxChars: number
     ...commit,
     files: selectFiles(commit.files).map((file) => ({ ...file, patch: safe(file.patch ?? '') })),
   }));
+  const history = renderHistory(input.history ?? []);
   let patchCap = 2000;
   for (;;) {
     const user = [incident, ...candidates.map((commit) => renderCommit(commit, patchCap))].join('\n\n');
     if (system.length + user.length <= maxChars) {
       return {
-        system, user, includedShas: candidates.map(({ sha }) => sha),
+        ...(history && system.length + user.length + historyHint.length + history.length + 3 <= maxChars
+          ? { system: system + '\n' + historyHint, user: user + '\n\n' + history } : { system, user }),
+        includedShas: candidates.map(({ sha }) => sha),
         includedFiles: candidates.map(({ sha, files }) => ({
           sha, files: files.map(({ filename }) => filename),
           lines: new Map(files.map(({ filename, patch }) => [filename, visibleNewLines(patch, patchCap)])),
