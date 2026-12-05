@@ -1,6 +1,6 @@
 # Incident Copilot
 
-Incident Copilot is an on-call assistant designed to connect production errors to code changes. Phase 1 collects Node.js error events, groups them into incidents, and stores them in PostgreSQL. Phase 2 compares application stack frames with recent GitHub changes and returns a ranked shortlist of suspect commits. Phase 3 optionally reviews that shortlist with Anthropic and adds a root-cause hypothesis, reasoning, and diff citations.
+Incident Copilot is an on-call assistant designed to connect production errors to code changes. Phase 1 collects Node.js error events, groups them into incidents, and stores them in PostgreSQL. Phase 2 compares application stack frames with recent GitHub changes and returns a ranked shortlist of suspect commits. Phase 3 optionally reviews that shortlist with Anthropic or Groq and adds a root-cause hypothesis, reasoning, and diff citations.
 
 ## Run locally
 
@@ -54,13 +54,15 @@ Provider pricing and free-tier limits change. Check Render and Netlify's current
 | `PORT` | No | `3000` | API and container health-check port, from 1 to 65535. |
 | `CORS_ORIGINS` | Yes in production | Unset | Comma-separated, exact HTTP(S) browser origins, including non-default ports. Paths, trailing slashes and wildcards are rejected in production. |
 | `GITHUB_TOKEN` | No | Unset | Fine-grained token with read access to repository contents. Enables the background analysis worker. |
+| `LLM_PROVIDER` | No | `anthropic` | Select `anthropic` or `groq` for model ranking and live evaluations. |
+| `GROQ_API_KEY` | No | Unset | Groq credential used when `LLM_PROVIDER=groq`. |
 | `LLM_API_KEY` | No | Unset | Anthropic key for optional model review of the deterministic shortlist. |
 | `ANALYSIS_DAILY_LLM_LIMIT` | No | `100` | Maximum successfully model-ranked incidents per project per UTC day. Zero disables new paid reviews. |
 | `ANALYSIS_POLL_MS` | No | `5000` | Worker polling interval in milliseconds. Zero disables polling. |
 | `ANALYSIS_LOOKBACK_DAYS` | No | `7` | Commit search window before the first occurrence. |
 | `ANALYSIS_MAX_COMMITS` | No | `30` | Maximum candidate commits to fetch, up to 100. |
 | `ANALYSIS_TOP_N` | No | `5` | Maximum deterministic suspects to store. |
-| `LLM_MODEL` | No | `claude-sonnet-5-5` | Model identifier sent to Anthropic. Select a model available to your account. |
+| `LLM_MODEL` | No | Provider default | Anthropic uses `claude-sonnet-5-5`. Groq uses `llama-3.3-70b-versatile`. Override with a model available to your account. |
 | `LLM_TIMEOUT_MS` | No | `30000` | Deadline for each model request in milliseconds. |
 | `LLM_MAX_TOKENS` | No | `1500` | Maximum output tokens per response. |
 | `LLM_MAX_SUSPECTS` | No | `5` | Maximum candidates in a model review. |
@@ -98,7 +100,7 @@ Compose keeps the database on its internal network, persists data in a named vol
 | `DEMO_PORT`, `DEMO_BUG`, `DEMO_URL` | No | `3001`, healthy, local demo URL | Demo listener, failure mode and trigger target. |
 | `EVAL_PRICE_IN_PER_MTOK`, `EVAL_PRICE_OUT_PER_MTOK` | No | Unset | Offline evaluation report inputs for optional per-million-token cost estimates. |
 
-**Key rotation.** Each project has one active key hash. To retain incident history, generate a replacement with the service's `createKey()` helper and use `hashKey()` to update that project's `projects.api_key_hash` in a parameterized transaction. Coordinate the cutover with every SDK producer and dashboard tab because the old key stops authenticating as soon as the transaction commits. Store and distribute the replacement through your secret manager. For GitHub and Anthropic credentials, set the replacement on the Render service, redeploy, verify analysis, and revoke the old provider credential.
+**Key rotation.** Each project has one active key hash. To retain incident history, generate a replacement with the service's `createKey()` helper and use `hashKey()` to update that project's `projects.api_key_hash` in a parameterized transaction. Coordinate the cutover with every SDK producer and dashboard tab because the old key stops authenticating as soon as the transaction commits. Store and distribute the replacement through your secret manager. For GitHub, Anthropic and Groq credentials, set the replacement on the Render service, redeploy, verify analysis, and revoke the old provider credential.
 
 ## Send an error
 
@@ -158,12 +160,24 @@ The worker runs this pipeline for each incident:
 
     event → deterministic GitHub shortlist → optional model review → blended rank
 
-Set `LLM_API_KEY` in `.env` to enable model review. Without a key or any suspects, this stage is marked `skipped`. The other GitHub analysis settings still apply.
+The backend sends the redacted incident prompt and shortlisted GitHub diffs to the selected provider. Anthropic is the default and uses `LLM_API_KEY`.
+
+To use Groq, put the following settings in your private `.env` or hosting secret settings, supply a fresh Groq key, and restart the backend. Leave `LLM_MODEL` blank to use the Groq default, or choose a Groq chat model with JSON object mode. Keep `GITHUB_TOKEN` configured so the worker can collect suspect commits. The tracked `.env.example` is a template. [Groq API keys](https://console.groq.com/keys) · [Groq model documentation](https://console.groq.com/docs/model/llama-3.3-70b-versatile)
+
+```dotenv
+LLM_PROVIDER=groq
+GROQ_API_KEY=
+LLM_MODEL=
+```
+
+Reviews run only when there is a key for the selected provider and a suspect shortlist. The existing daily limit also applies to Groq.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
+| `LLM_PROVIDER` | `anthropic` | Model provider, either `anthropic` or `groq`. |
 | `LLM_API_KEY` | Unset | Anthropic API key |
-| `LLM_MODEL` | `claude-sonnet-5-5` | Model sent to the Messages API |
+| `GROQ_API_KEY` | Unset | Groq API key |
+| `LLM_MODEL` | Provider default | Optional model override for the selected provider. |
 | `LLM_DETERMINISTIC_WEIGHT` | `0.4` | Share of the final score assigned to deterministic evidence (0–1) |
 | `LLM_TIMEOUT_MS` | `30000` | Timeout in milliseconds per request |
 | `LLM_MAX_TOKENS` | `1500` | Maximum response tokens |
@@ -174,7 +188,7 @@ Reanalysis immediately restores deterministic ordering while the worker refreshe
 
 The prompt prioritizes matching files, truncates long patches, and drops lower-ranked candidates when necessary to fit the budget. Incident and repository text is placed inside escaped `<untrusted>` blocks. Recognized credential formats, including project API keys, are redacted in new event and suspect text before storage and again when preparing model prompts. The migration does not rewrite historical events. Model output is schema-validated, and unknown commit IDs and citations to files omitted from the prompt are discarded. Numbered citations must point to visible new-file lines in the supplied diff, including context and added lines. An invalid structured reply gets one retry. Only normalized, validated results are cached and stored. On failure, the deterministic shortlist remains available and the API returns a short error code.
 
-If a rerun produces the same prompt, the worker reuses the cached result and reapplies it to the new shortlist. Incident detail includes `llmStatus`, `llmError`, `llmSummary`, `llmRootCause`, and `rankedAt`. Each suspect includes `deterministicScore` (the existing `score`), `llmConfidence`, `finalScore`, `llmReasoning`, and `citations`. With the default deterministic weight of 0.4, the final score is `0.4 × deterministic score + 0.6 × model confidence`, rounded to four decimals. Unmentioned commits receive zero model confidence. Equal final scores are ordered by higher deterministic score, then by newer commit time.
+Groq cache entries and evaluation recordings are scoped to the Groq model. If a rerun produces the same prompt for that configuration, the worker reuses the cached result and reapplies it to the new shortlist. Incident detail includes `llmStatus`, `llmError`, `llmSummary`, `llmRootCause`, and `rankedAt`. Each suspect includes `deterministicScore` (the existing `score`), `llmConfidence`, `finalScore`, `llmReasoning`, and `citations`. With the default deterministic weight of 0.4, the final score is `0.4 × deterministic score + 0.6 × model confidence`, rounded to four decimals. Unmentioned commits receive zero model confidence. Equal final scores are ordered by higher deterministic score, then by newer commit time.
 
 ## Dashboard
 
@@ -277,7 +291,7 @@ On the initial fixtures the offline ranker finds 9 of 12 culprits at rank one an
 
 ### Run a model comparison
 
-The commands below use a key already supplied through the environment or a local `.env` file. Live and record runs send the fixture prompts to Anthropic and may incur charges.
+The commands below use a key already supplied through the environment or a local `.env` file. Live and record runs send the fixture prompts to the selected provider and may incur charges.
 
 ```sh
 npm run eval -- --mode=live --sweep --out=eval/report.md
