@@ -23,7 +23,7 @@ export async function runCli(args: string[], env = process.env, io = {log: conso
     if ((mode === 'live' || mode === 'record') && !env.EMBEDDING_API_KEY?.trim()) {
       io.error('EMBEDDING_API_KEY is required for live and record modes'); return 2;
     }
-    if (values.out && extname(values.out) !== '.md') throw new Error('markdown_output_required');
+    if (values.out && extname(values.out).toLowerCase() === '.json') throw new Error('markdown_output_required');
     const embedder = evalEmbedder(mode, env, values.recordings!, transport);
     const report: MemoryReport = {model: embedder.model, sets: {}};
     const selected: SetName[] = set === 'all' ? ['dev','heldout'] : [set];
@@ -39,7 +39,8 @@ export async function runCli(args: string[], env = process.env, io = {log: conso
     if (values.out) {
       await mkdir(dirname(values.out), {recursive: true});
       await writeFile(values.out, md);
-      await writeFile(values.out.slice(0,-3) + '.json', JSON.stringify(report,null,2) + '\n');
+      const jsonPath = values.out.slice(0, values.out.length - extname(values.out).length) + '.json';
+      await writeFile(jsonPath, JSON.stringify(report,null,2) + '\n');
     }
     io.log(md);
     if (values.ci) {
