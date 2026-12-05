@@ -1,3 +1,5 @@
+import { embedIncident } from '../src/memory/worker.js';
+import { localEmbedder } from '../src/memory/embeddingClient.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analysisConfig } from '../src/analysis/config.js';
@@ -57,7 +59,10 @@ test('model ranking pipeline with real postgresql and injected clients', {
     assert.equal(response.status, 201);
     const { incidentId: id } = await response.json() as { incidentId: string };
     const github = source(entries);
-    const analyze = () => runAnalysisOnce({ db, github, config });
+    const analyze = async () => {
+      await embedIncident(id, { db, embedder: localEmbedder });
+      return runAnalysisOnce({ db, github, config });
+    };
     assert.equal(await analyze(), id);
     return {
       id, key, analyze, github, inspect: () => detail(key, id),

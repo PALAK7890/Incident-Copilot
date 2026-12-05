@@ -1,3 +1,4 @@
+import { configuredEmbedder } from './memory/embeddingClient.js';
 import { providers } from './config/provider.js';
 import { validateProductionConfig } from './config/production.js';
 import { analysisConfig } from './analysis/config.js';
@@ -23,9 +24,8 @@ async function start() {
   const pool = connect();
   await pool.query('SELECT 1');
 
-  const stopWorker = token
-    ? startWorker({ db: pool, github: new GitHubClient({ token }), config, llm })
-    : undefined;
+  const stopWorker = startWorker({ db: pool, github: token ? new GitHubClient({ token }) : undefined,
+    config, llm, embedder: configuredEmbedder() });
   if (!token && config.pollMs !== 0 && process.env.NODE_ENV !== 'production') console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
 
   const port = Number(process.env.PORT ?? 3000);

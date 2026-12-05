@@ -1,3 +1,5 @@
+import { runEmbeddingOnce } from '../src/memory/worker.js';
+import { localEmbedder } from '../src/memory/embeddingClient.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { analysisConfig } from '../src/analysis/config.js';
@@ -25,6 +27,7 @@ test('E16 evaluation and production give the same ranking on the lock regression
     commitSha:scenario.expectedCulprit, confidence:0.9, reasoning:'Concurrent appends', citations:[],
   }]}); } };
   await runAnalysisOnce({ db, github, config });
+  await runEmbeddingOnce({ db, embedder: localEmbedder });
   await runRankingOnce({ db, github, config, llm });
   const result = await detail(key,incidentId);
   assert.equal(result.llmStatus, 'done');

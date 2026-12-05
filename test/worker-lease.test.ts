@@ -1,3 +1,5 @@
+import { runEmbeddingOnce } from '../src/memory/worker.js';
+import { localEmbedder } from '../src/memory/embeddingClient.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { claimNextIncident } from '../src/analysis/state.js';
@@ -29,6 +31,7 @@ test('both stages reclaim abandoned jobs and discard late writes from the old ow
   assert.equal((await detail(key, id)).analysisStatus, 'running');
   await saveSuspects(db, id, [], active.worker_token);
 
+  await runEmbeddingOnce({ db, embedder: localEmbedder });
   const oldRanking = await claimNextForRanking(db);
   assert.ok(oldRanking);
   assert.equal(await claimNextForRanking(db), null);
