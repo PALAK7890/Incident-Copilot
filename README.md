@@ -134,6 +134,18 @@ The response contains `eventId`, `incidentId`, and `eventCount`. Send the reques
 
 All routes except `/health` require the project bearer key. The feed accepts `status=open` or `status=resolved`, `limit` (1–100, default 50), and `offset` (default 0).
 
+## Incident memory
+
+Open an incident to see similar incidents from the same project. An exact fingerprint match appears first with **Seen before**. A resolved match identifies a recurrence even if the embedding service fails or the worker has yet to run. Other matches come from pgvector cosine search over the same embedding model. Coordinates from different models represent different features, so comparing them would give misleading scores.
+
+The embedding input contains the error type, the message with numeric IDs and UUIDs normalized, and up to five application function and file names from the latest stack. It excludes line numbers, columns, dependencies and Node internals. Recognized credentials are redacted before embedding. The text is capped at 2,000 characters. The default local model uses signed token and adjacent-token-pair hashes and runs offline. An optional HTTP provider receives this redacted text. Anthropic's API does not provide embeddings. To use HTTP embeddings, configure a separate OpenAI-compatible service and review its current pricing and data terms. The ranking budget covers ranking calls only.
+
+Run `npm run build && npm run migrate` before starting the updated backend. The HNSW index requires pgvector 0.5.0 or later. Existing incidents start pending and the worker backfills them while polling is enabled. Reanalysis queues embedding again and reuses an existing vector when the input hash and model match. After changing embedding models, reanalyze incidents that should participate in searches under the new model.
+
+Resolve with an empty POST as before, or send JSON such as `{"note":"Restored the previous connection pool limit","fixCommitSha":"ad3b9e1"}` to `POST /incidents/:id/resolve`. The server redacts the note (up to 1,000 characters), lowercases the hexadecimal SHA (7–40 characters), and records the resolution time. The dashboard supports both optional fields.
+
+When model ranking runs, up to three resolved matches with a note or fix SHA can supply context. Their titles and notes are untrusted user-provided data, escaped and bounded to 3,000 characters in total. Candidate diffs take priority when prompt space is limited. Only commits from the current shortlist can become suspects. A change to the rendered history changes the prompt cache key.
+
 ## Grouping behavior
 
 The fingerprint uses the error type, a message with numeric IDs and UUIDs normalized, and the first five application frames. Frame filenames and function names contribute to the fingerprint. Line and column numbers stay in the stored event for investigation. Without application frames, the fingerprint uses the normalized message and any error type in the stack header.
