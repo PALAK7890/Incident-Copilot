@@ -1,0 +1,233 @@
+{
+  "id": "heldout-incidents",
+  "history": [
+    {
+      "id": "heldout-h-01",
+      "errorType": "RangeError",
+      "message": "Local hour occurs twice during daylight saving fold",
+      "stack": "RangeError: Local hour occurs twice during daylight saving fold\n    at resolveWallTime (/srv/src/calendar.js:14:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "calendar-fold",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-02",
+      "errorType": "RangeError",
+      "message": "Ambiguous local hour during calendar fold",
+      "stack": "RangeError: Ambiguous local hour during calendar fold\n    at resolveWallTime (/srv/src/calendar.js:21:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "calendar-fold",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-03",
+      "errorType": "QuorumError",
+      "message": "Replica quorum lost before append completed",
+      "stack": "QuorumError: Replica quorum lost before append completed\n    at commitEntry (/srv/src/replica.js:28:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "quorum-lost",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-04",
+      "errorType": "QuorumError",
+      "message": "Append entry lacks a majority of replica acknowledgements",
+      "stack": "QuorumError: Append entry lacks a majority of replica acknowledgements\n    at commitEntry (/srv/src/replica.js:35:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "quorum-lost",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-05",
+      "errorType": "CodecError",
+      "message": "Compressed block references unknown dictionary",
+      "stack": "CodecError: Compressed block references unknown dictionary\n    at openDictionary (/srv/src/inflate.js:42:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "invalid-dictionary",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-06",
+      "errorType": "CodecError",
+      "message": "Dictionary missing from decode registry for block 31",
+      "stack": "CodecError: Dictionary missing from decode registry for block 31\n    at openDictionary (/srv/src/inflate.js:49:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "invalid-dictionary",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-07",
+      "errorType": "RecoveryError",
+      "message": "Archive segment missing during WAL replay",
+      "stack": "RecoveryError: Archive segment missing during WAL replay\n    at replaySegment (/srv/src/archive.js:56:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "wal-gap",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-08",
+      "errorType": "RecoveryError",
+      "message": "WAL replay requires absent archive segment",
+      "stack": "RecoveryError: WAL replay requires absent archive segment\n    at replaySegment (/srv/src/archive.js:63:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "wal-gap",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-09",
+      "errorType": "FontError",
+      "message": "Font cmap table extends beyond file bounds",
+      "stack": "FontError: Font cmap table extends beyond file bounds\n    at readCmap (/srv/src/typography.js:70:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "font-table",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-10",
+      "errorType": "FontError",
+      "message": "Truncated font glyph mapping table",
+      "stack": "FontError: Truncated font glyph mapping table\n    at readCmap (/srv/src/typography.js:77:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "font-table",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-11",
+      "errorType": "TaxError",
+      "message": "No VAT rule covers destination region",
+      "stack": "TaxError: No VAT rule covers destination region\n    at selectVatRate (/srv/src/tax.js:84:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "vat-rule",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-12",
+      "errorType": "TaxError",
+      "message": "Destination region lacks an active VAT rate",
+      "stack": "TaxError: Destination region lacks an active VAT rate\n    at selectVatRate (/srv/src/tax.js:91:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "vat-rule",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-13",
+      "errorType": "UploadError",
+      "message": "Part sequence out of order at completion",
+      "stack": "UploadError: Part sequence out of order at completion\n    at finishUpload (/srv/src/multipart.js:98:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "multipart-order",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-14",
+      "errorType": "UploadError",
+      "message": "Multipart completion has duplicate part numbers",
+      "stack": "UploadError: Multipart completion has duplicate part numbers\n    at finishUpload (/srv/src/multipart.js:105:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "multipart-order",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-15",
+      "errorType": "SessionError",
+      "message": "Session issued in future according to edge clock",
+      "stack": "SessionError: Session issued in future according to edge clock\n    at checkIssuedAt (/srv/src/session.js:112:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "session-clock",
+      "status": "resolved"
+    },
+    {
+      "id": "heldout-h-16",
+      "errorType": "SessionError",
+      "message": "Session issuance time ahead of edge clock",
+      "stack": "SessionError: Session issuance time ahead of edge clock\n    at checkIssuedAt (/srv/src/session.js:119:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "session-clock",
+      "status": "resolved"
+    }
+  ],
+  "queries": [
+    {
+      "id": "heldout-q-01",
+      "errorType": "RangeError",
+      "message": "Ambiguous calendar hour during daylight saving fold",
+      "stack": "RangeError: Ambiguous calendar hour during daylight saving fold\n    at resolveWallTime (/srv/src/calendar.js:14:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "calendar-fold"
+    },
+    {
+      "id": "heldout-q-02",
+      "errorType": "QuorumError",
+      "message": "Append entry failed to reach replica quorum",
+      "stack": "QuorumError: Append entry failed to reach replica quorum\n    at commitEntry (/srv/src/replica.js:21:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "quorum-lost"
+    },
+    {
+      "id": "heldout-q-03",
+      "errorType": "CodecError",
+      "message": "Decode failed for block 56 with unknown dictionary",
+      "stack": "CodecError: Decode failed for block 56 with unknown dictionary\n    at openDictionary (/srv/src/inflate.js:28:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "invalid-dictionary"
+    },
+    {
+      "id": "heldout-q-04",
+      "errorType": "RecoveryError",
+      "message": "WAL replay stalled on missing archive segment",
+      "stack": "RecoveryError: WAL replay stalled on missing archive segment\n    at replaySegment (/srv/src/archive.js:35:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "wal-gap"
+    },
+    {
+      "id": "heldout-q-05",
+      "errorType": "FontError",
+      "message": "Cannot measure label because the bundled face is damaged",
+      "stack": "FontError: Cannot measure label because the bundled face is damaged\n    at measureGlyph (/srv/src/render.js:42:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "font-table"
+    },
+    {
+      "id": "heldout-q-06",
+      "errorType": "TaxError",
+      "message": "Missing VAT rate for destination region",
+      "stack": "TaxError: Missing VAT rate for destination region\n    at selectVatRate (/srv/src/tax.js:49:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "vat-rule"
+    },
+    {
+      "id": "heldout-q-07",
+      "errorType": "UploadError",
+      "message": "Part number out of order at multipart completion",
+      "stack": "UploadError: Part number out of order at multipart completion\n    at finishUpload (/srv/src/multipart.js:56:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "multipart-order"
+    },
+    {
+      "id": "heldout-q-08",
+      "errorType": "SessionError",
+      "message": "Gateway rejects newly minted tickets until clocks converge",
+      "stack": "SessionError: Gateway rejects newly minted tickets until clocks converge\n    at acceptTicket (/srv/src/auth.js:63:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "session-clock"
+    },
+    {
+      "id": "heldout-q-09",
+      "errorType": "RangeError",
+      "message": "Crop rectangle falls outside image dimensions",
+      "stack": "RangeError: Crop rectangle falls outside image dimensions\n    at crop (/srv/src/thumbnail.js:70:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "heldout-q-10",
+      "errorType": "RoutingError",
+      "message": "Shard map has no primary for requested partition",
+      "stack": "RoutingError: Shard map has no primary for requested partition\n    at routeKey (/srv/src/shard.js:77:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "heldout-q-11",
+      "errorType": "MarshalError",
+      "message": "Ledger decimal scale exceeds column precision",
+      "stack": "MarshalError: Ledger decimal scale exceeds column precision\n    at writeDecimal (/srv/src/ledger.js:84:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "heldout-q-12",
+      "errorType": "RecoveryError",
+      "message": "Manifest checksum is invalid after download",
+      "stack": "RecoveryError: Manifest checksum is invalid after download\n    at readManifest (/srv/src/archive.js:91:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "heldout-q-13",
+      "errorType": "ProtocolError",
+      "message": "Peer supplied unsupported stream preface",
+      "stack": "ProtocolError: Peer supplied unsupported stream preface\n    at parsePreface (/srv/src/socket.js:98:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "heldout-q-14",
+      "errorType": "UploadError",
+      "message": "Storage bucket denies object creation",
+      "stack": "UploadError: Storage bucket denies object creation\n    at authorizeUpload (/srv/src/multipart.js:105:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    }
+  ]
+}
