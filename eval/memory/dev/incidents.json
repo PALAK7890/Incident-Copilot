@@ -1,0 +1,389 @@
+{
+  "id": "dev-incidents",
+  "history": [
+    {
+      "id": "dev-h-01",
+      "errorType": "PoolError",
+      "message": "Connection pool exhausted while leasing database session",
+      "stack": "PoolError: Connection pool exhausted while leasing database session\n    at leaseConnection (/srv/src/pool.js:14:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "pool-exhaustion",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-02",
+      "errorType": "PoolError",
+      "message": "Timed out waiting for a free database pool connection",
+      "stack": "PoolError: Timed out waiting for a free database pool connection\n    at leaseConnection (/srv/src/pool.js:21:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "pool-exhaustion",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-03",
+      "errorType": "TlsError",
+      "message": "Peer certificate expired during handshake",
+      "stack": "TlsError: Peer certificate expired during handshake\n    at verifyPeer (/srv/src/tls.js:28:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "expired-cert",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-04",
+      "errorType": "TlsError",
+      "message": "TLS handshake rejected expired peer certificate",
+      "stack": "TlsError: TLS handshake rejected expired peer certificate\n    at verifyPeer (/srv/src/tls.js:35:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "expired-cert",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-05",
+      "errorType": "MoneyError",
+      "message": "Cart currency differs from price currency",
+      "stack": "MoneyError: Cart currency differs from price currency\n    at priceLine (/srv/src/cart.js:42:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "cart-currency",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-06",
+      "errorType": "MoneyError",
+      "message": "Line price currency does not match cart",
+      "stack": "MoneyError: Line price currency does not match cart\n    at priceLine (/srv/src/cart.js:49:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "cart-currency",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-07",
+      "errorType": "ParseError",
+      "message": "CSV delimiter produced unexpected column count",
+      "stack": "ParseError: CSV delimiter produced unexpected column count\n    at readColumns (/srv/src/csv.js:56:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "csv-delimiter",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-08",
+      "errorType": "ParseError",
+      "message": "Unexpected column count in delimited CSV record",
+      "stack": "ParseError: Unexpected column count in delimited CSV record\n    at readColumns (/srv/src/csv.js:63:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "csv-delimiter",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-09",
+      "errorType": "DatabaseError",
+      "message": "Deadlock while acquiring balance row lock",
+      "stack": "DatabaseError: Deadlock while acquiring balance row lock\n    at updateBalance (/srv/src/transfer.js:70:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "lock-cycle",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-10",
+      "errorType": "DatabaseError",
+      "message": "Balance row update created a deadlock cycle",
+      "stack": "DatabaseError: Balance row update created a deadlock cycle\n    at updateBalance (/srv/src/transfer.js:77:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "lock-cycle",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-11",
+      "errorType": "SchemaError",
+      "message": "Cached schema version older than catalog revision",
+      "stack": "SchemaError: Cached schema version older than catalog revision\n    at loadSchema (/srv/src/catalog.js:84:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "stale-schema",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-12",
+      "errorType": "SchemaError",
+      "message": "Catalog revision exceeds cached schema version",
+      "stack": "SchemaError: Catalog revision exceeds cached schema version\n    at loadSchema (/srv/src/catalog.js:91:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "stale-schema",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-13",
+      "errorType": "ConstraintError",
+      "message": "Parent missing during tree node insert",
+      "stack": "ConstraintError: Parent missing during tree node insert\n    at attachNode (/srv/src/tree.js:98:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "orphan-parent",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-14",
+      "errorType": "ConstraintError",
+      "message": "Cannot attach node to missing parent",
+      "stack": "ConstraintError: Cannot attach node to missing parent\n    at attachNode (/srv/src/tree.js:105:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "orphan-parent",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-15",
+      "errorType": "EncodingError",
+      "message": "Invalid encoded word in MIME subject",
+      "stack": "EncodingError: Invalid encoded word in MIME subject\n    at decodeSubject (/srv/src/mail.js:112:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "mail-encoding",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-16",
+      "errorType": "EncodingError",
+      "message": "MIME subject contains invalid base64 word",
+      "stack": "EncodingError: MIME subject contains invalid base64 word\n    at decodeSubject (/srv/src/mail.js:119:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "mail-encoding",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-17",
+      "errorType": "SequenceError",
+      "message": "Sequence counter exceeded integer width",
+      "stack": "SequenceError: Sequence counter exceeded integer width\n    at allocate (/srv/src/sequence.js:126:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "sequence-wrap",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-18",
+      "errorType": "SequenceError",
+      "message": "Integer width exhausted by sequence counter",
+      "stack": "SequenceError: Integer width exhausted by sequence counter\n    at allocate (/srv/src/sequence.js:133:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "sequence-wrap",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-19",
+      "errorType": "StreamError",
+      "message": "Write attempted on closed output stream",
+      "stack": "StreamError: Write attempted on closed output stream\n    at writeChunk (/srv/src/pipe.js:140:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "buffer-closed",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-20",
+      "errorType": "StreamError",
+      "message": "Output stream closed before chunk write",
+      "stack": "StreamError: Output stream closed before chunk write\n    at writeChunk (/srv/src/pipe.js:147:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "buffer-closed",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-21",
+      "errorType": "ImportError",
+      "message": "Module filename case differs from import path",
+      "stack": "ImportError: Module filename case differs from import path\n    at openModule (/srv/src/loader.js:154:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "path-case",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-22",
+      "errorType": "ImportError",
+      "message": "Import path casing differs from module filename",
+      "stack": "ImportError: Import path casing differs from module filename\n    at openModule (/srv/src/loader.js:161:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "path-case",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-23",
+      "errorType": "QueueError",
+      "message": "Redelivered task contains an unsupported payload version",
+      "stack": "QueueError: Redelivered task contains an unsupported payload version\n    at ackTask (/srv/src/consumer.js:168:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "poison-task",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-24",
+      "errorType": "QueueError",
+      "message": "Unsupported task payload version on redelivery",
+      "stack": "QueueError: Unsupported task payload version on redelivery\n    at ackTask (/srv/src/consumer.js:175:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "poison-task",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-25",
+      "errorType": "ZoneError",
+      "message": "Region has no delivery zone mapping",
+      "stack": "ZoneError: Region has no delivery zone mapping\n    at getZone (/srv/src/geo.js:182:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "missing-zone",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-26",
+      "errorType": "AccessError",
+      "message": "Application role cannot access schema catalog",
+      "stack": "AccessError: Application role cannot access schema catalog\n    at loadSchema (/srv/src/catalog.js:189:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "schema-owner",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-27",
+      "errorType": "TlsError",
+      "message": "No mutual cipher for client handshake",
+      "stack": "TlsError: No mutual cipher for client handshake\n    at chooseCipher (/srv/src/tls.js:196:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "tls-policy",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-28",
+      "errorType": "DnsError",
+      "message": "No address records for recipient mail exchanger",
+      "stack": "DnsError: No address records for recipient mail exchanger\n    at lookup (/srv/src/mx.js:203:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "mailer-dns",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-29",
+      "errorType": "QuotaError",
+      "message": "Bucket capacity exceeded during append",
+      "stack": "QuotaError: Bucket capacity exceeded during append\n    at appendObject (/srv/src/storage.js:210:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "bucket-full",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-30",
+      "errorType": "UnitError",
+      "message": "Unknown unit in conversion table",
+      "stack": "UnitError: Unknown unit in conversion table\n    at convert (/srv/src/measure.js:217:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "invalid-unit",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-31",
+      "errorType": "SeekError",
+      "message": "Negative offset passed to seek operation",
+      "stack": "SeekError: Negative offset passed to seek operation\n    at seekTo (/srv/src/reader.js:224:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "bad-offset",
+      "status": "resolved"
+    },
+    {
+      "id": "dev-h-32",
+      "errorType": "CreditError",
+      "message": "Pending authorization exceeds credit limit",
+      "stack": "CreditError: Pending authorization exceeds credit limit\n    at checkCredit (/srv/src/billing.js:231:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "group": "credit-hold",
+      "status": "resolved"
+    }
+  ],
+  "queries": [
+    {
+      "id": "dev-q-01",
+      "errorType": "PoolError",
+      "message": "Database connection pool exhausted for worker 89",
+      "stack": "PoolError: Database connection pool exhausted for worker 89\n    at leaseConnection (/srv/src/pool.js:14:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "pool-exhaustion"
+    },
+    {
+      "id": "dev-q-02",
+      "errorType": "TlsError",
+      "message": "TLS peer certificate expired during handshake",
+      "stack": "TlsError: TLS peer certificate expired during handshake\n    at verifyPeer (/srv/src/tls.js:21:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "expired-cert"
+    },
+    {
+      "id": "dev-q-03",
+      "errorType": "MoneyError",
+      "message": "Line price currency mismatch in cart",
+      "stack": "MoneyError: Line price currency mismatch in cart\n    at priceLine (/srv/src/cart.js:28:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "cart-currency"
+    },
+    {
+      "id": "dev-q-04",
+      "errorType": "ParseError",
+      "message": "Uploaded spreadsheet arrived as one giant field",
+      "stack": "ParseError: Uploaded spreadsheet arrived as one giant field\n    at checkWidth (/srv/src/import.js:35:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "csv-delimiter"
+    },
+    {
+      "id": "dev-q-05",
+      "errorType": "DatabaseError",
+      "message": "Deadlock while updating balance row for account 88",
+      "stack": "DatabaseError: Deadlock while updating balance row for account 88\n    at updateBalance (/srv/src/transfer.js:42:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "lock-cycle"
+    },
+    {
+      "id": "dev-q-06",
+      "errorType": "SchemaError",
+      "message": "Cached schema revision is stale against catalog version",
+      "stack": "SchemaError: Cached schema revision is stale against catalog version\n    at loadSchema (/srv/src/catalog.js:49:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "stale-schema"
+    },
+    {
+      "id": "dev-q-07",
+      "errorType": "ConstraintError",
+      "message": "Cannot insert node with missing tree parent",
+      "stack": "ConstraintError: Cannot insert node with missing tree parent\n    at attachNode (/srv/src/tree.js:56:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "orphan-parent"
+    },
+    {
+      "id": "dev-q-08",
+      "errorType": "EncodingError",
+      "message": "Cannot display the first line of this letter",
+      "stack": "EncodingError: Cannot display the first line of this letter\n    at readHeading (/srv/src/inbox.js:63:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "mail-encoding"
+    },
+    {
+      "id": "dev-q-09",
+      "errorType": "SequenceError",
+      "message": "Sequence counter exceeded integer width on allocation",
+      "stack": "SequenceError: Sequence counter exceeded integer width on allocation\n    at allocate (/srv/src/sequence.js:70:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "sequence-wrap"
+    },
+    {
+      "id": "dev-q-10",
+      "errorType": "StreamError",
+      "message": "Output stream closed during chunk write",
+      "stack": "StreamError: Output stream closed during chunk write\n    at writeChunk (/srv/src/pipe.js:77:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "buffer-closed"
+    },
+    {
+      "id": "dev-q-11",
+      "errorType": "ImportError",
+      "message": "Linux cannot boot the extension bundled on macOS",
+      "stack": "ImportError: Linux cannot boot the extension bundled on macOS\n    at loadPlugin (/srv/src/startup.js:84:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "path-case"
+    },
+    {
+      "id": "dev-q-12",
+      "errorType": "QueueError",
+      "message": "Task redelivered with unsupported payload version",
+      "stack": "QueueError: Task redelivered with unsupported payload version\n    at ackTask (/srv/src/consumer.js:91:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": "poison-task"
+    },
+    {
+      "id": "dev-q-13",
+      "errorType": "PoolError",
+      "message": "Session rejected during database password rotation",
+      "stack": "PoolError: Session rejected during database password rotation\n    at leaseConnection (/srv/src/pool.js:98:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "dev-q-14",
+      "errorType": "TimeError",
+      "message": "February day outside valid date range",
+      "stack": "TimeError: February day outside valid date range\n    at parseDate (/srv/src/calendar.js:105:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "dev-q-15",
+      "errorType": "QueueError",
+      "message": "Consumer lease expired before acknowledgement",
+      "stack": "QueueError: Consumer lease expired before acknowledgement\n    at ackTask (/srv/src/consumer.js:112:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "dev-q-16",
+      "errorType": "DigestError",
+      "message": "Media digest mismatch after upload",
+      "stack": "DigestError: Media digest mismatch after upload\n    at checkDigest (/srv/src/media.js:119:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "dev-q-17",
+      "errorType": "RangeError",
+      "message": "Matrix shapes disagree on inner dimension",
+      "stack": "RangeError: Matrix shapes disagree on inner dimension\n    at multiply (/srv/src/matrix.js:126:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    },
+    {
+      "id": "dev-q-18",
+      "errorType": "HeaderError",
+      "message": "Header bytes exceed inbound request limit",
+      "stack": "HeaderError: Header bytes exceed inbound request limit\n    at readHeaders (/srv/src/http.js:133:9)\n    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "expectedGroup": null
+    }
+  ]
+}
