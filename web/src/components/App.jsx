@@ -119,8 +119,8 @@ export function App({makeClient = createApiClient, createRenderer}) {
           }}/> : selected && <div className="detail-wrap">
             {detailState?.selection === selected && detailState.error && <p className="notice" role="alert">{detailState.error}</p>}
             {detail ? <DetailPanel key={selected.projectId + selected.id} incident={detail}
-              label={connections.find(c => c.id === selected.projectId)?.label} onClose={closeDetail} onAction={async kind => {
-                await clients.get(selected.projectId)[kind](selected.id);
+              label={connections.find(c => c.id === selected.projectId)?.label} onClose={closeDetail} onAction={async (kind, ...args) => {
+                await clients.get(selected.projectId)[kind](selected.id, ...args);
                 if (detailRequest.current?.selection === selected) await detailRequest.current.refresh();
               }}/> : <div className="panel pending"><span>{detailState?.selection === selected && detailState.error ? 'Incident unavailable' : 'Loading incident…'}</span>
                 <button onClick={closeDetail}>Close</button></div>}

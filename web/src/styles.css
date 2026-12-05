@@ -94,3 +94,7 @@ input::placeholder { color: var(--muted); }
   .detail-wrap .panel { border-radius: 0; } .detail .section-head { position: sticky; top: 0; background: var(--panel); }
   .topbar { min-height: 56px; } .map-head,.section-head { padding: .7rem; }
 }
+
+.resolution-fields { display: grid; gap: .6rem; margin: 1rem 0; }
+.resolution-fields label { display: grid; gap: .3rem; }
+.resolution-fields textarea { resize: vertical; font: inherit; }
