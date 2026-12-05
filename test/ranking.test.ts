@@ -3,7 +3,7 @@ import test from 'node:test';
 import { analysisConfig } from '../src/analysis/config.js';
 import { runAnalysisOnce } from '../src/analysis/worker.js';
 import type { GitHubCommit, GitHubSource } from '../src/github/types.js';
-import type { LlmClient } from '../src/llm/client.js';
+import { createLlmClient, type LlmClient } from '../src/llm/client.js';
 import { LlmError } from '../src/llm/error.js';
 import { runRankingOnce } from '../src/ranking/worker.js';
 import { incidentFixture } from './support/incident-fixture.js';
@@ -60,7 +60,7 @@ test('model ranking pipeline with real postgresql and injected clients', {
     const analyze = () => runAnalysisOnce({ db, github, config });
     assert.equal(await analyze(), id);
     return {
-      id, key, analyze, inspect: () => detail(key, id),
+      id, key, analyze, github, inspect: () => detail(key, id),
       trigger: (caller = key) => request('/incidents/' + id + '/analyze', caller, 'POST'),
       rank: (llm: LlmClient | null = validLlm, dailyLlmLimit = config.dailyLlmLimit) =>
         runRankingOnce({ db, github, llm, config: { ...config, dailyLlmLimit } }),
@@ -76,6 +76,26 @@ test('model ranking pipeline with real postgresql and injected clients', {
        FROM incidents CROSS JOIN generate_series(1, $2::int) WHERE id = $1`, [id, count, yesterday],
     );
   }
+
+  await t.test('switching to Groq reviews the incident with the new provider then reuses its result', async t => {
+    const incident = await fixture();
+    await incident.rank();
+    const groq = analysisConfig({ LLM_PROVIDER: 'groq' });
+    const transport = t.mock.fn(async () => Response.json({
+      choices: [{ message: { content: reply.replace(summary, 'Groq review') } }],
+    }));
+    const llm = createLlmClient({ ...groq.llm, provider: groq.llmProvider, apiKey: 'dummy', fetch: transport });
+    for (let i = 0; i < 2; i++) {
+      await incident.trigger();
+      await incident.analyze();
+      await runRankingOnce({ db, github: incident.github, config: groq, llm });
+      const result = await incident.inspect();
+      assert.equal(result.llmStatus, 'done');
+      assert.equal(result.llmSummary, 'Groq review');
+      assert.equal(result.suspects[0].commitSha, b);
+    }
+    assert.equal(transport.mock.callCount(), 1);
+  });
 
   await t.test('D10 two successful reviews today prevent a third paid review', async t => {
     const incident = await fixture();
