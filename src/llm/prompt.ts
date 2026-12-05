@@ -83,7 +83,7 @@ export function buildPrompt(input: PromptInput, { maxChars }: { maxChars: number
     ...commit,
     files: selectFiles(commit.files).map((file) => ({ ...file, patch: safe(file.patch ?? '') })),
   }));
-  const history = renderHistory(input.history ?? []);
+  let history = renderHistory(input.history ?? []);
   let patchCap = 2000;
   for (;;) {
     const user = [incident, ...candidates.map((commit) => renderCommit(commit, patchCap))].join('\n\n');
@@ -98,6 +98,7 @@ export function buildPrompt(input: PromptInput, { maxChars }: { maxChars: number
         })),
       };
     }
+    history = '';
     if (patchCap > 200) patchCap = Math.max(200, Math.floor(patchCap / 2));
     else if (candidates.length > 1) candidates.pop();
     else throw new RangeError('prompt_budget_exceeded');
