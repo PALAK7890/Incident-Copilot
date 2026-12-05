@@ -1,3 +1,4 @@
+import type { LlmProvider } from '../config/provider.js';
 import type { GitHubCommit } from '../github/types.js';
 import { createHash } from 'node:crypto';
 import type { LlmClient } from '../llm/client.js';
@@ -15,8 +16,11 @@ export async function reviewSuspects(llm: LlmClient, prompt: ReturnType<typeof b
   }), includedFiles);
 }
 
-export function promptKey({ system, user }: { system: string; user: string }) {
-  return createHash('sha256').update(system + '\n' + user).digest('hex');
+export function promptKey({ system, user }: { system: string; user: string }, provider: LlmProvider = 'anthropic', model?: string) {
+  const hash = createHash('sha256');
+  // Keep existing Anthropic recordings and stored prompt hashes readable.
+  if (provider === 'groq') hash.update(JSON.stringify([provider, model]) + '\0');
+  return hash.update(system + '\n' + user).digest('hex');
 }
 
 export function prepareReviewCandidates(commits: GitHubCommit[], shortlist: {

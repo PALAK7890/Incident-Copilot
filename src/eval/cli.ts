@@ -1,3 +1,4 @@
+import { providers } from '../config/provider.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,12 +24,13 @@ export async function runCli(args: string[], env = process.env, io = {
       'min-top3': { type: 'string' }, weight: { type: 'string' }, sweep: { type: 'boolean' },
     } });
     const mode = z.enum(modes).parse(values.mode);
-    const apiKey = env.LLM_API_KEY?.trim() ?? '';
+    const config = analysisConfig(env);
+    const { keyEnv } = providers[config.llmProvider];
+    const apiKey = env[keyEnv]?.trim() ?? '';
     if ((mode === 'live' || mode === 'record') && !apiKey) {
-      io.error('LLM_API_KEY is required for live and record modes');
+      io.error(keyEnv + ' is required for live and record modes');
       return 2;
     }
-    const config = analysisConfig(env);
     const weight = fraction.optional().parse(values.weight) ?? config.deterministicWeight;
     const minimum = fraction.optional().parse(values['min-top3']);
     const prices = { inPerMTok: number.optional().parse(env.EVAL_PRICE_IN_PER_MTOK || undefined),
@@ -37,7 +39,7 @@ export async function runCli(args: string[], env = process.env, io = {
     const scenarios = await loadScenarios(values.scenarios);
     if (apiKey && JSON.stringify(scenarios).includes(apiKey)) throw new Error('credential in scenario input');
     if (values.out && extname(values.out).toLowerCase() === '.json') throw new Error('markdown output required');
-    const client = modeClient(mode, values.recordings, { ...config.llm, apiKey, fetch: fetchImpl });
+    const client = modeClient(mode, values.recordings, { ...config.llm, provider: config.llmProvider, apiKey, fetch: fetchImpl });
     const observations = await evaluate(scenarios, client, config, mode === 'replay' ? () => 0 : undefined);
     const report = summarize(observations, { mode, weight, prices, generatedAt, sweep: values.sweep });
     const markdown = formatReport(report, { generatedAt });

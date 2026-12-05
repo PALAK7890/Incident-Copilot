@@ -1,3 +1,4 @@
+import { providers } from '../config/provider.js';
 import { mkdir, readFile, rename, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -22,7 +23,7 @@ export function modeClient(mode: Mode, dir: string, options: Parameters<typeof c
   if (mode === 'deterministic') return null;
   if (mode === 'replay') return {
     async complete(prompt, onUsage) {
-      const key = promptKey(prompt);
+      const key = promptKey(prompt, options.provider, options.model);
       let contents: string;
       try {
         contents = await readFile(join(dir, key + '.json'), 'utf8');
@@ -36,14 +37,14 @@ export function modeClient(mode: Mode, dir: string, options: Parameters<typeof c
       return recording.text;
     },
   };
-  if (!options.apiKey.trim()) throw new Error('LLM_API_KEY is required for live and record modes');
+  if (!options.apiKey.trim()) throw new Error(providers[options.provider ?? 'anthropic'].keyEnv + ' is required for live and record modes');
   const live = createLlmClient(options);
   if (mode === 'live') return live;
   return {
     async complete(prompt, onUsage) {
       let usage: TokenUsage | undefined;
       const reply = await live.complete(prompt, (value) => { usage = value; onUsage?.(value); });
-      const key = promptKey(prompt);
+      const key = promptKey(prompt, options.provider, options.model);
       const clean = (value: string) => redactSecrets(value.replaceAll(options.apiKey, '[REDACTED]'));
       let text = clean(reply);
       if (text !== reply) {

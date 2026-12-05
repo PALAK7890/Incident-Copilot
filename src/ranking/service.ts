@@ -18,7 +18,7 @@ export interface RankingDeps {
   db: Pool;
   github: Pick<GitHubSource, 'getCommit'>;
   llm: LlmClient | null;
-  config: Pick<ReturnType<typeof analysisConfig>, 'llm' | 'deterministicWeight' | 'dailyLlmLimit'>;
+  config: Pick<ReturnType<typeof analysisConfig>, 'llm' | 'llmProvider' | 'deterministicWeight' | 'dailyLlmLimit'>;
 }
 
 export async function rankIncident(incidentId: string, { db, github, llm, config }: RankingDeps, token?: string) {
@@ -51,7 +51,7 @@ export async function rankIncident(incidentId: string, { db, github, llm, config
       candidates,
     }, { maxChars: config.llm.maxPromptChars });
 
-    const hash = promptKey(prompt);
+    const hash = promptKey(prompt, config.llmProvider, config.llm.model);
     const cached = incident.llm_input_hash === hash ? incident.llm_result : null;
     const rank = (value: NonNullable<typeof cached>) =>
       rankCandidates({ candidates: suspects, llmValue: value, weight: config.deterministicWeight });
