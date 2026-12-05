@@ -58,5 +58,6 @@ test('M11 regression selects only the latest resolved fingerprint match', () => 
   const a = match('a',1,true,'resolved'), b = match('b',1,true,'resolved');
   assert.equal(regressionOf([match('other',1,false,'resolved'),match('open',1,true)]),null);
   assert.equal(regressionOf([]),null);
+  assert.equal(regressionOf([{...a,lastSeen:'2025-01-01'},{...b,resolvedAt:'2020-01-02'}]),'b');
   assert.equal(regressionOf([{...a,resolvedAt:'2024-04-01'},{...b,resolvedAt:'2024-01-01'}]),'a');
 });

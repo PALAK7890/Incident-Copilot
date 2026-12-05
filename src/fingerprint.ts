@@ -39,7 +39,7 @@ export function fingerprint(message: string, stack: string, frames = parseStack(
   const errorType = stackErrorType(stack);
   const normalizedMessage = normalizeMessage(message, '#');
   const identity = [
-    errorType ?? '',
+    errorType,
     normalizedMessage,
     frames.slice(0, 5).map(({ file, functionName }) => [file, functionName]),
   ];

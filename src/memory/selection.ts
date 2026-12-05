@@ -13,5 +13,10 @@ export function selectSimilar(rows: SimilarIncident[], {k, minSimilarity}: {k: n
   }).slice(0,k).map(r => ({...r, similarity: Number(r.similarity.toFixed(4))}));
 }
 export function regressionOf(rows: SimilarIncident[]) {
-  return rows.filter(r => r.sameFingerprint && r.status === 'resolved').sort(newest)[0]?.incidentId ?? null;
+  const resolved = rows.filter(r => r.sameFingerprint && r.status === 'resolved');
+  return resolved.sort((a, b) => {
+    // Pre-migration resolutions have no timestamp. Prefer a known resolution time.
+    if (Boolean(a.resolvedAt) !== Boolean(b.resolvedAt)) return a.resolvedAt ? -1 : 1;
+    return newest(a, b);
+  })[0]?.incidentId ?? null;
 }
