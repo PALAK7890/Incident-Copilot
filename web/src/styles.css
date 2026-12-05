@@ -18,7 +18,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--text); }
-button, input, code { font: inherit; }
+button, input, textarea, code { font: inherit; }
 button { cursor: pointer; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; font-size: .875rem; font-weight: 600; padding: .55rem .9rem; }
 button:hover { background: var(--surface); border-color: var(--muted); }
 button:disabled { opacity: .55; cursor: default; }
@@ -63,7 +63,7 @@ dt,.map-footer,small,p { color: var(--muted); }
 .map-footer { border-top: 1px solid var(--line); font-size: .8125rem; gap: .4rem; flex-wrap: wrap; } .map-footer b { padding: 0 .25rem; }
 form,.panel-body,.incident-list { padding: 1.1rem; } form { display: grid; gap: .9rem; }
 p { line-height: 1.5; font-size: .94rem; } form label { display: grid; gap: .35rem; font-size: .875rem; font-weight: 600; }
-input { width: 100%; min-width: 0; color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 5px; padding: .65rem .7rem; }
+input, textarea { width: 100%; min-width: 0; color: var(--text); background: var(--page); border: 1px solid var(--line); border-radius: 5px; padding: .65rem .7rem; }
 input::placeholder { color: var(--muted); }
 .primary { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 .primary:hover { background: var(--accent); filter: brightness(.93); }
@@ -97,4 +97,4 @@ input::placeholder { color: var(--muted); }
 
 .resolution-fields { display: grid; gap: .6rem; margin: 1rem 0; }
 .resolution-fields label { display: grid; gap: .3rem; }
-.resolution-fields textarea { resize: vertical; font: inherit; }
+.resolution-fields textarea { resize: vertical; }

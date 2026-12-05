@@ -46,7 +46,7 @@ export function DetailPanel({incident, label, onAction, onClose}) {
         <h3>Similar past incidents</h3>
         {incident.regressionOf && <p>This error came back after incident #{incident.regressionOf} was resolved.</p>}
         <ul className="suspects">{incident.similar.map(row => <li key={row.incidentId}>
-          <h4>{row.title}</h4><small>{row.status} · {Math.round(row.similarity * 100)}% similarity · {row.eventCount} events</small>
+          <h4>{row.title}</h4><small>{row.status} · {Math.round(row.similarity * 100)}% similarity · {row.eventCount} {row.eventCount === 1 ? 'event' : 'events'}</small>
           {row.sameFingerprint && <p>Seen before</p>}
           {row.resolutionNote && <p>{row.resolutionNote}</p>}
           {row.fixCommitSha && <code>{row.fixCommitSha}</code>}
