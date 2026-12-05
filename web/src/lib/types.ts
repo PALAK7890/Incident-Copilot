@@ -34,8 +34,27 @@ export interface Suspect {
   htmlUrl: string | null;
   citations: {file: string; line?: number}[] | null;
 }
+export interface SimilarIncident {
+  incidentId: string;
+  title: string;
+  status: Status;
+  similarity: number;
+  sameFingerprint: boolean;
+  resolutionNote: string | null;
+  fixCommitSha: string | null;
+  resolvedAt: string | null;
+  eventCount: number;
+  lastSeen: string;
+}
 export interface IncidentDetail extends Incident {
   suspects: Suspect[];
+  embeddingStatus?: string;
+  embeddingError?: string | null;
+  regressionOf?: string | null;
+  similar?: SimilarIncident[];
+  resolutionNote?: string | null;
+  fixCommitSha?: string | null;
+  resolvedAt?: string | null;
   analysisStatus: string;
   analysisError: string | null;
   analyzedAt: string | null;

@@ -43,12 +43,19 @@ function isSuspect(v: unknown): v is Suspect {
     && (v.citations == null || Array.isArray(v.citations) && v.citations.every(e => record(e)
       && string(e.file) && (e.line == null || number(e.line))));
 }
+function isSimilar(v: unknown) {
+  return record(v) && string(v.incidentId) && string(v.title) && ['open','resolved','investigating'].includes(String(v.status))
+    && number(v.similarity) && typeof v.sameFingerprint === 'boolean' && number(v.eventCount) && string(v.lastSeen)
+    && [v.resolvedAt, v.resolutionNote, v.fixCommitSha].every(nullableText);
+}
 function isDetail(v: unknown): v is IncidentDetail {
   if (!record(v) || !isIncident(v)) return false;
   const event = v.latestEvent;
   return Array.isArray(v.suspects) && v.suspects.every(isSuspect)
     && [v.analysisStatus, v.analysisError, v.analyzedAt, v.llmStatus, v.llmSummary, v.llmRootCause,
-      v.llmError, v.rankedAt].every(nullableText)
+      v.llmError, v.rankedAt, v.embeddingStatus, v.embeddingError, v.regressionOf,
+      v.resolutionNote, v.fixCommitSha, v.resolvedAt].every(nullableText)
+    && (v.similar === undefined || Array.isArray(v.similar) && v.similar.every(isSimilar))
     && (event == null || record(event) && string(event.id) && string(event.message)
       && string(event.stackTrace) && string(event.createdAt) && Array.isArray(event.frames));
 }
@@ -60,10 +67,11 @@ type ListOptions = { status?: 'open' | 'resolved'; limit?: number; offset?: numb
 export function createApiClient(options: {endpoint: string; apiKey: string; fetch?: typeof fetch}) {
   const endpoint = normalizeEndpoint(options.endpoint);
   const transport = options.fetch ?? globalThis.fetch;
-  async function request(path: string, method = 'GET'): Promise<unknown> {
+  async function request(path: string, method = 'GET', body?: {note?: string; fixCommitSha?: string}): Promise<unknown> {
     let res: Response;
     try {
-      res = await transport(endpoint + path, {method, headers: {Authorization: 'Bearer ' + options.apiKey},
+      res = await transport(endpoint + path, {method, headers: {Authorization: 'Bearer ' + options.apiKey,
+        ...(body ? {'Content-Type': 'application/json'} : {})}, ...(body ? {body: JSON.stringify(body)} : {}),
         redirect: 'error', credentials: 'omit', cache: 'no-store'});
     } catch { throw new ApiError('network'); }
     if (!res.ok) {
@@ -96,7 +104,7 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
       return incidents;
     },
     async getIncident(id: string) { return checked(await request(path(id)), isDetail); },
-    async resolveIncident(id: string) { return checked(await request(path(id) + '/resolve', 'POST'), isIncident); },
+    async resolveIncident(id: string, body?: {note?: string; fixCommitSha?: string}) { return checked(await request(path(id) + '/resolve', 'POST', body), isIncident); },
     async analyzeIncident(id: string) {
       const data = await request(path(id) + '/analyze', 'POST');
       if (!record(data) || !string(data.incidentId) || !string(data.analysisStatus)) throw new ApiError('bad_response');
