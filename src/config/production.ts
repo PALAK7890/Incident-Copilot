@@ -1,5 +1,4 @@
-import { httpBase } from '../memory/embeddingClient.js';
-import { localModel } from '../memory/vector.js';
+import { httpBase, httpModel } from '../memory/embeddingClient.js';
 import { keyMatchesProvider, parseProvider, providers } from './provider.js';
 
 function exactOrigin(input: string) {
@@ -26,7 +25,7 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
   if (embedding === 'http') {
     try { httpBase(env.EMBEDDING_BASE_URL ?? ''); } catch { errors.push('EMBEDDING_BASE_URL'); }
     if (!env.EMBEDDING_API_KEY?.trim()) errors.push('EMBEDDING_API_KEY');
-    if (!env.EMBEDDING_MODEL?.trim() || env.EMBEDDING_MODEL.trim() === localModel) errors.push('EMBEDDING_MODEL');
+    try { httpModel(env.EMBEDDING_MODEL, env.EMBEDDING_API_KEY?.trim()); } catch { errors.push('EMBEDDING_MODEL'); }
   } else if (embedding !== 'local') errors.push('EMBEDDING_PROVIDER');
 
   const provider = parseProvider(env.LLM_PROVIDER);

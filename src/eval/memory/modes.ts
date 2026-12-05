@@ -2,16 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { configuredEmbedder, localEmbedder, type Embedder } from '../../memory/embeddingClient.js';
+import { configuredEmbedder, httpModel, localEmbedder, type Embedder } from '../../memory/embeddingClient.js';
 import { dimensions, embeddingKey } from '../../memory/vector.js';
-import { redactSecrets } from '../../redact.js';
 
 export const modes = ['local','replay','record','live'] as const;
 const recording = z.strictObject({ key: z.string(), model: z.string(), embedding: z.array(z.number()).length(dimensions) });
 export function evalEmbedder(mode: typeof modes[number], env: NodeJS.ProcessEnv, dir: string, transport = fetch): Embedder {
   if (mode === 'local') return localEmbedder;
-  const model = env.EMBEDDING_MODEL?.trim(), keyValue = env.EMBEDDING_API_KEY?.trim();
-  if (!model || (keyValue && model.includes(keyValue)) || redactSecrets(model) !== model) throw new Error('invalid_model');
+  const model = httpModel(env.EMBEDDING_MODEL, env.EMBEDDING_API_KEY?.trim());
   if (mode === 'replay') return { model, async embed(text) {
     const key = embeddingKey(model, text);
     let raw: string;

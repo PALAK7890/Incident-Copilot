@@ -1,3 +1,4 @@
+import { redactSecrets } from '../redact.js';
 import { hashEmbed, dimensions as defaultDimensions, localModel } from './vector.js';
 import { memoryConfig } from './config.js';
 
@@ -13,9 +14,17 @@ export function httpBase(input: string) {
     throw new Error('Invalid EMBEDDING_BASE_URL');
   return url.href.replace(/\/+$/, '');
 }
+export function httpModel(value: string | undefined, key?: string) {
+  const model = value?.trim();
+  if (!model || model === localModel || redactSecrets(model) !== model || (key && model.includes(key))) {
+    throw new Error('Invalid EMBEDDING_MODEL');
+  }
+  return model;
+}
 export function createEmbeddingClient({ baseUrl, apiKey, model, dimensions = defaultDimensions, timeoutMs = 15000,
   fetch: transport = fetch }: { baseUrl: string; apiKey: string; model: string; dimensions?: number;
     timeoutMs?: number; fetch?: typeof fetch }): Embedder {
+  model = httpModel(model, apiKey);
   const endpoint = httpBase(baseUrl) + '/embeddings';
   return { model, async embed(text) {
     try {
@@ -47,7 +56,6 @@ export function configuredEmbedder(env: NodeJS.ProcessEnv = process.env, transpo
   for (const key of ['EMBEDDING_BASE_URL','EMBEDDING_MODEL','EMBEDDING_API_KEY']) {
     if (!env[key]?.trim()) throw new Error('Missing ' + key);
   }
-  if (env.EMBEDDING_MODEL?.trim() === localModel) throw new Error('Reserved EMBEDDING_MODEL');
   return createEmbeddingClient({baseUrl: env.EMBEDDING_BASE_URL!.trim(), model: env.EMBEDDING_MODEL!.trim(),
     apiKey: env.EMBEDDING_API_KEY!.trim(), fetch: transport});
 }

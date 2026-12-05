@@ -53,4 +53,7 @@ test('M16 settings use offline defaults and validate http configuration by varia
     ['EMBEDDING_API_KEY','EMBEDDING_BASE_URL','EMBEDDING_MODEL']);
   assert.deepEqual(validateProductionConfig({...env,EMBEDDING_PROVIDER:'other'},() => {}).errors,['EMBEDDING_PROVIDER']);
   assert.throws(() => memoryConfig({EMBEDDING_PROVIDER:'other'}),/EMBEDDING_PROVIDER/);
+  for (const value of [apiKey,localEmbedder.model,'ghp_' + 'x'.repeat(36)]) {
+    assert.throws(() => createEmbeddingClient({model:value,apiKey,baseUrl:'https://example.test'}),{message:'Invalid EMBEDDING_MODEL'});
+  }
 });
