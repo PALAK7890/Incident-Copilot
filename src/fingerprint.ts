@@ -26,10 +26,18 @@ export function parseStack(stack: string): StackFrame[] {
   return frames;
 }
 
+export function stackErrorType(stack: string) {
+  return /^(?:[\w.]*Error|[\w.]*Exception)(?=[:\s]|$)/.exec(stack.trim())?.[0] ?? '';
+}
+
+export function normalizeMessage(message: string, marker = '<n>') {
+  return message.trim().replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, marker)
+    .replace(/\b\d+\b/g, marker).replace(/\s+/g, ' ');
+}
+
 export function fingerprint(message: string, stack: string, frames = parseStack(stack)): string {
-  const errorType = /^(?:[\w.]*Error|[\w.]*Exception)(?=[:\s]|$)/.exec(stack.trim())?.[0];
-  const normalizedMessage = message.trim().replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, '#')
-    .replace(/\b\d+\b/g, '#').replace(/\s+/g, ' ');
+  const errorType = stackErrorType(stack);
+  const normalizedMessage = normalizeMessage(message, '#');
   const identity = [
     errorType ?? '',
     normalizedMessage,

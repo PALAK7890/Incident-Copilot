@@ -1,0 +1,17 @@
+export interface SimilarIncident {
+  incidentId: string; title: string; status: 'open' | 'resolved'; similarity: number; sameFingerprint: boolean;
+  resolutionNote: string | null; fixCommitSha: string | null; resolvedAt: string | null; eventCount: number; lastSeen: string;
+}
+const recent = (a: SimilarIncident) => Date.parse(a.resolvedAt ?? a.lastSeen);
+const newest = (a: SimilarIncident, b: SimilarIncident) => recent(b) - recent(a) || b.incidentId.localeCompare(a.incidentId);
+
+export function selectSimilar(rows: SimilarIncident[], {k, minSimilarity}: {k: number; minSimilarity: number}) {
+  return rows.filter(r => r.sameFingerprint || r.similarity >= minSimilarity).sort((a,b) => {
+    if (a.sameFingerprint !== b.sameFingerprint) return a.sameFingerprint ? -1 : 1;
+    if (a.sameFingerprint) return newest(a,b);
+    return b.similarity - a.similarity || b.incidentId.localeCompare(a.incidentId);
+  }).slice(0,k).map(r => ({...r, similarity: Number(r.similarity.toFixed(4))}));
+}
+export function regressionOf(rows: SimilarIncident[]) {
+  return rows.filter(r => r.sameFingerprint && r.status === 'resolved').sort(newest)[0]?.incidentId ?? null;
+}
