@@ -1,3 +1,5 @@
+import { httpBase } from '../memory/embeddingClient.js';
+import { localModel } from '../memory/vector.js';
 import { keyMatchesProvider, parseProvider, providers } from './provider.js';
 
 function exactOrigin(input: string) {
@@ -20,6 +22,13 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
     errors.push('ANALYSIS_DAILY_LLM_LIMIT');
 
   if (!env.GITHUB_TOKEN?.trim()) warn('GITHUB_TOKEN is unset. GitHub analysis will be skipped.');
+  const embedding = env.EMBEDDING_PROVIDER ?? 'local';
+  if (embedding === 'http') {
+    try { httpBase(env.EMBEDDING_BASE_URL ?? ''); } catch { errors.push('EMBEDDING_BASE_URL'); }
+    if (!env.EMBEDDING_API_KEY?.trim()) errors.push('EMBEDDING_API_KEY');
+    if (!env.EMBEDDING_MODEL?.trim() || env.EMBEDDING_MODEL.trim() === localModel) errors.push('EMBEDDING_MODEL');
+  } else if (embedding !== 'local') errors.push('EMBEDDING_PROVIDER');
+
   const provider = parseProvider(env.LLM_PROVIDER);
   if (!provider) errors.push('LLM_PROVIDER');
   else {
