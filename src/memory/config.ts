@@ -1,4 +1,4 @@
-export const defaultThresholds = { local: 0.6, http: 0.75 };
+export const defaultThresholds = { local: 0.75, http: 0.75 };
 
 export function memoryConfig(env: NodeJS.ProcessEnv = process.env) {
   const provider = env.EMBEDDING_PROVIDER ?? 'local';
