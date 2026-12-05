@@ -57,6 +57,12 @@ Provider pricing and free-tier limits change. Check Render and Netlify's current
 | `LLM_PROVIDER` | No | `anthropic` | Select `anthropic` or `groq` for model ranking and live evaluations. |
 | `GROQ_API_KEY` | No | Unset | Groq credential used when `LLM_PROVIDER=groq`. |
 | `LLM_API_KEY` | No | Unset | Anthropic key for optional model review of the deterministic shortlist. |
+| `EMBEDDING_PROVIDER` | No | `local` | Offline signed token hashing or `http` for an OpenAI-compatible embedding service. |
+| `EMBEDDING_BASE_URL` | With `http` | Unset | Service base URL including its API version path. The client appends `/embeddings`. Use HTTPS for a hosted service. |
+| `EMBEDDING_MODEL` | With `http` | `local-hash-v1` for local | External model identifier. Choose a model that supports 1536 output dimensions, which are fixed in the schema and client. |
+| `EMBEDDING_API_KEY` | With `http` | Unset | Server-side bearer credential for the embeddings service. |
+| `SIMILAR_K` | No | `3` | Maximum number of matches in incident detail. Use a positive integer. |
+| `SIMILAR_MIN_SIMILARITY` | No | `0.75` | Minimum semantic cosine similarity in (0, 1]. Invalid values for either search setting use its default. |
 | `ANALYSIS_DAILY_LLM_LIMIT` | No | `100` | Maximum successfully model-ranked incidents per project per UTC day. Zero disables new paid reviews. |
 | `ANALYSIS_POLL_MS` | No | `5000` | Worker polling interval in milliseconds. Zero disables polling. |
 | `ANALYSIS_LOOKBACK_DAYS` | No | `7` | Commit search window before the first occurrence. |
@@ -100,7 +106,7 @@ Compose keeps the database on its internal network, persists data in a named vol
 | `DEMO_PORT`, `DEMO_BUG`, `DEMO_URL` | No | `3001`, healthy, local demo URL | Demo listener, failure mode and trigger target. |
 | `EVAL_PRICE_IN_PER_MTOK`, `EVAL_PRICE_OUT_PER_MTOK` | No | Unset | Offline evaluation report inputs for optional per-million-token cost estimates. |
 
-**Key rotation.** Each project has one active key hash. To retain incident history, generate a replacement with the service's `createKey()` helper and use `hashKey()` to update that project's `projects.api_key_hash` in a parameterized transaction. Coordinate the cutover with every SDK producer and dashboard tab because the old key stops authenticating as soon as the transaction commits. Store and distribute the replacement through your secret manager. For GitHub, Anthropic and Groq credentials, set the replacement on the Render service, redeploy, verify analysis, and revoke the old provider credential.
+**Key rotation.** Each project has one active key hash. To retain incident history, generate a replacement with the service's `createKey()` helper and use `hashKey()` to update that project's `projects.api_key_hash` in a parameterized transaction. Coordinate the cutover with every SDK producer and dashboard tab because the old key stops authenticating as soon as the transaction commits. Store and distribute the replacement through your secret manager. For GitHub, model-ranking and HTTP embedding credentials, set the replacement on the Render service, redeploy, verify analysis, and revoke the old provider credential.
 
 ## Send an error
 
