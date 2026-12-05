@@ -8,12 +8,12 @@ export async function claimNextIncident(db: Pool) {
 export async function queueIncidentAnalysis(db: Pool, projectId: string, incidentId: string) {
   const result = await db.query<{ status: 'pending' | 'running' }>(
     `WITH target AS (
-       SELECT id, analysis_status, llm_status FROM incidents WHERE project_id = $1 AND id = $2 FOR UPDATE
+       SELECT id, analysis_status, llm_status, embed_status FROM incidents WHERE project_id = $1 AND id = $2 FOR UPDATE
      ), queued AS (
        UPDATE incidents SET analysis_status = 'pending', analysis_error = NULL, llm_status = 'pending',
-         llm_error = NULL, llm_summary = NULL, llm_root_cause = NULL, ranked_at = NULL
+         embed_status = 'pending', embed_error = NULL, llm_error = NULL, llm_summary = NULL, llm_root_cause = NULL, ranked_at = NULL
        FROM target WHERE incidents.id = target.id AND target.analysis_status <> 'running'
-         AND target.llm_status <> 'running' RETURNING incidents.id
+         AND target.llm_status <> 'running' AND target.embed_status <> 'running' RETURNING incidents.id
      ), previous AS (
        SELECT s.id, row_number() OVER (ORDER BY s.score DESC, s.committed_at DESC NULLS LAST, s.commit_sha COLLATE "C") AS rank
        FROM suspects s JOIN queued ON s.incident_id = queued.id
