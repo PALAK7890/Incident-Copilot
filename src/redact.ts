@@ -1,5 +1,6 @@
 export function redactSecrets(text: string): string {
   return text
+    .replace(/\bgsk_[A-Za-z0-9_-]{20,}/g, '[REDACTED]')
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/g, 'Bearer [REDACTED]')
     .replace(/\bgh[pousr]_[A-Za-z0-9]{36,}\b/g, '[REDACTED]')
     .replace(/github_pat_[A-Za-z0-9_]{20,}/g, '[REDACTED]')

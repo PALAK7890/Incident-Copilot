@@ -3,6 +3,7 @@ const limits = { message: 4096, stackTrace: 32768, release: 100, environment: 50
 
 function redact(value, apiKey) {
   return value.replaceAll(apiKey, '[REDACTED]')
+    .replace(/\bgsk_[A-Za-z0-9_-]{20,}/g, '[REDACTED]')
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
     .replace(/\bgh[pousr]_[A-Za-z0-9]{36,}\b|github_pat_[A-Za-z0-9_]{20,}|\bic_[0-9a-f]{64}\b/g, '[REDACTED]')
     .replace(/(\b(?:password|passwd|secret|token|api[_-]?key)\b["']?\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;]+)/gi,

@@ -131,10 +131,11 @@ test('J9 caps pending sends and close releases hung captures', async t => {
 test('J10 removes credentials from event text and metadata before transport', async t => {
   const { calls, config } = setup(t);
   const token = 'ghp_' + 'a'.repeat(36);
-  const message = ['Bearer abc.def-1', token, 'password="private"', config.apiKey].join(' ');
+  const groq = 'gsk_' + 'a'.repeat(32);
+  const message = ['Bearer abc.def-1', token, 'password="private"', config.apiKey, groq].join(' ');
   await captureException(new Error(message), { release: token, environment: config.apiKey });
   const [{ request, event }] = calls;
-  for (const secret of ['abc.def-1', token, 'private', config.apiKey]) assert.ok(!request.body.includes(secret));
+  for (const secret of ['abc.def-1', token, 'private', config.apiKey, groq]) assert.ok(!request.body.includes(secret));
   assert.match(event.stackTrace, /Bearer \[REDACTED\] \[REDACTED\] password=\[REDACTED\]/);
 });
 

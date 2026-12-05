@@ -28,3 +28,9 @@ test('redacts bare project credentials in free text', () => {
   const key = 'ic_' + 'a1'.repeat(32);
   assert.equal(redactSecrets('received ' + key + ' from checkout'), 'received [REDACTED] from checkout');
 });
+
+test('redacts Groq keys in incident text and repository patches', () => {
+  const key = 'gsk_' + 'a'.repeat(32);
+  assert.equal(redactSecrets('+GROQ_API_KEY=' + key), '+GROQ_API_KEY=[REDACTED]');
+  assert.equal(redactSecrets('failed with ' + key), 'failed with [REDACTED]');
+});
