@@ -9,10 +9,10 @@ function sources(dir){
   });
 }
 const files=sources(join(process.cwd(),'src'));
-test('W39 all dashboard surfaces use solid colors',()=>{
+test('W39 M45 all dashboard surfaces use solid colors',()=>{
   for(const {path,source} of files) expect(source,path).not.toMatch(/gradient\s*\(/i);
 });
-test('W40 saturated source colors stay outside the excluded hue range',()=>{
+test('W40 M45 saturated source colors stay outside the excluded hue range',()=>{
   for(const {path,source} of files)for(const [hex] of source.matchAll(/#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})\b/gi)){
     let rgb=hex.slice(1); if(rgb.length<=4)rgb=[...rgb].map(c=>c+c).join('');
     const [r,g,b]=[0,2,4].map(i=>parseInt(rgb.slice(i,i+2),16)/255);

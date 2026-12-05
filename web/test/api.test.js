@@ -51,3 +51,12 @@ test('W24 endpoint validation runs before making requests',()=>{
   for(const endpoint of ['javascript:alert(1)','file:///a','bad','http:/host','https:host','https:////host','https://name:pass@x.test','https://x.test/?key=x'])
     expect(()=>createApiClient({...connection,endpoint})).toThrow();
 });
+
+test('M44 resolution posts JSON only when details are supplied',async()=>{
+  const fetch=vi.fn(async()=>response(incident()));
+  const api=client(fetch); await api.resolveIncident('i'); await api.resolveIncident('i',{note:'Restore cache'});
+  expect(fetch.mock.calls[0][1].body).toBeUndefined();
+  expect(fetch.mock.calls[0][1].headers['Content-Type']).toBeUndefined();
+  expect(fetch.mock.calls[1][1].headers['Content-Type']).toBe('application/json');
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({note:'Restore cache'});
+});

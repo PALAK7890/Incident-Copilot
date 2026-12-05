@@ -101,3 +101,29 @@ test('W36 actions wait for success, refetch, retain state on error and explain c
   fireEvent.click(button('Re-analyze')); expect(await screen.findByText('Analysis is already running')).toBeTruthy();
   expect(client.getIncident).toHaveBeenCalledTimes(2);
 });
+
+test('M43 renders related incidents and recurrence safely and hides empty history',()=>{
+  const row = {incidentId:'old',title:'<img src=x onerror=alert(1)>',status:'resolved',similarity:.91,
+    sameFingerprint:true,eventCount:5,resolutionNote:'Refresh cache',fixCommitSha:'abcd123'};
+  const view = render(<DetailPanel incident={detail(incident(),{similar:[row],regressionOf:'old'})}/>);
+  const memory = within(screen.getByRole('region',{name:'Similar past incidents'}));
+  for (const value of [row.title,'Seen before','This error came back after incident #old was resolved.',
+    'resolved · 91% similarity · 5 events',row.resolutionNote,row.fixCommitSha]) expect(memory.getByText(value)).toBeTruthy();
+  expect(document.querySelector('img')).toBeNull();
+  view.rerender(<DetailPanel incident={detail(incident(),{similar:[]})}/>);
+  expect(screen.queryByText('Similar past incidents')).toBeNull();
+});
+test('M44 validate optional fix details, refetch on success and show resolution failures',async()=>{
+  const {client} = setup([incident()]); list(); await pick('Payment failed'); await screen.findByRole('complementary');
+  const note = screen.getByLabelText(/What fixed it/), sha = screen.getByLabelText(/Fix commit SHA/);
+  expect(note.maxLength).toBe(1000);
+  fireEvent.change(sha,{target:{value:'invalid'}}); fireEvent.click(button('Resolve'));
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect(client.resolveIncident).not.toHaveBeenCalled();
+  fireEvent.change(sha,{target:{value:'abcd123'}}); fireEvent.change(note,{target:{value:'Restore cache'}});
+  client.resolveIncident.mockRejectedValueOnce(Error('Resolution failed'));
+  fireEvent.click(button('Resolve')); await screen.findByText('Resolution failed');
+  expect(client.getIncident).toHaveBeenCalledTimes(1);
+  fireEvent.click(button('Resolve')); await waitFor(()=>expect(client.getIncident).toHaveBeenCalledTimes(2));
+  expect(client.resolveIncident).toHaveBeenLastCalledWith('incident-a',{note:'Restore cache',fixCommitSha:'abcd123'});
+});
