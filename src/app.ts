@@ -6,6 +6,15 @@ import { queueIncidentAnalysis } from './analysis/state.js';
 import { hashKey } from './keys.js';
 import { cors } from './cors.js';
 
+import { redactSecrets } from './redact.js';
+import { findSimilar } from './memory/search.js';
+import { memoryConfig } from './memory/config.js';
+
+const resolution = z.strictObject({
+  note: z.string().max(1000).optional(),
+  fixCommitSha: z.string().regex(/^[0-9a-f]{7,40}$/i).optional(),
+});
+
 const eventBody = z.object({
   message: z.string().trim().min(1).max(4096),
   stackTrace: z.string().max(32_768).default(''),
@@ -22,7 +31,7 @@ const listQuery = z.object({
 const incidentFields = `id, fingerprint, message, status,
   first_seen AS "firstSeen", last_seen AS "lastSeen", event_count AS "eventCount"`;
 
-export function createApp(pool: Pool) {
+export function createApp(pool: Pool, memory = memoryConfig()) {
   const app = express();
   app.disable('x-powered-by');
   app.use(cors());
@@ -86,6 +95,8 @@ export function createApp(pool: Pool) {
        analysis_error AS "analysisError", analyzed_at AS "analyzedAt",
        llm_status AS "llmStatus", llm_error AS "llmError", llm_summary AS "llmSummary",
        llm_root_cause AS "llmRootCause", ranked_at AS "rankedAt",
+       embed_status AS "embeddingStatus", embed_error AS "embeddingError",
+       resolution_note AS "resolutionNote", fix_commit_sha AS "fixCommitSha", resolved_at AS "resolvedAt",
        COALESCE((
          SELECT json_agg(json_build_object(
            'rank', rank, 'commitSha', commit_sha, 'score', score, 'message', message,
@@ -107,7 +118,8 @@ export function createApp(pool: Pool) {
       res.status(404).json({ error: 'Incident not found' });
       return;
     }
-    res.json(result.rows[0]);
+    const matches = await findSimilar(req.params.id, res.locals.projectId, { db: pool, ...memory });
+    res.json({ ...result.rows[0], ...matches });
   });
 
   api.post('/incidents/:id/analyze', async (req, res) => {
@@ -124,11 +136,18 @@ export function createApp(pool: Pool) {
     res.status(202).json({ incidentId, analysisStatus: status });
   });
 
-  api.post('/incidents/:id/resolve', async (req, res) => {
+  api.post('/incidents/:id/resolve', express.json({ limit: '32kb' }), async (req, res) => {
+    const body = resolution.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      res.status(400).json({ error: 'Invalid resolution details' });
+      return;
+    }
     const result = await pool.query(
-      `UPDATE incidents SET status = 'resolved'
+      `UPDATE incidents SET status = 'resolved', resolved_at = now(),
+         resolution_note = coalesce($3, resolution_note), fix_commit_sha = coalesce($4, fix_commit_sha)
        WHERE project_id = $1 AND id = $2 RETURNING ${incidentFields}`,
-      [res.locals.projectId, req.params.id],
+      [res.locals.projectId, req.params.id, body.data.note == null ? null : redactSecrets(body.data.note),
+        body.data.fixCommitSha?.toLowerCase()],
     );
     if (!result.rowCount) {
       res.status(404).json({ error: 'Incident not found' });
