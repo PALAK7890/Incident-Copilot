@@ -55,6 +55,7 @@ test('provider selection rejects unknown names and does not reuse another provid
   assert.ok(validateProductionConfig(env, s => warnings.push(s)).ok);
   assert.deepEqual(warnings, ['GROQ_API_KEY is unset. Model ranking will be skipped.']);
   assert.deepEqual(validateProductionConfig({ ...env, LLM_PROVIDER: 'other' }).errors, ['LLM_PROVIDER']);
+  assert.deepEqual(validateProductionConfig({ ...env, GROQ_API_KEY: 'sk-ant-placeholder' }).errors, ['GROQ_API_KEY']);
   assert.throws(() => analysisConfig({ LLM_PROVIDER: 'other' }), /LLM_PROVIDER/);
   assert.equal(analysisConfig(env).llm.model, 'llama-3.3-70b-versatile');
   assert.equal(analysisConfig({ ...env, LLM_MODEL: 'chosen' }).llm.model, 'chosen');

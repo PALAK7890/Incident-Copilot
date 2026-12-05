@@ -1,4 +1,4 @@
-import { parseProvider, providers } from './provider.js';
+import { keyMatchesProvider, parseProvider, providers } from './provider.js';
 
 function exactOrigin(input: string) {
   try {
@@ -24,7 +24,9 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
   if (!provider) errors.push('LLM_PROVIDER');
   else {
     const { keyEnv } = providers[provider];
-    if (!env[keyEnv]?.trim()) warn(keyEnv + ' is unset. Model ranking will be skipped.');
+    const key = env[keyEnv]?.trim();
+    if (!key) warn(keyEnv + ' is unset. Model ranking will be skipped.');
+    else if (!keyMatchesProvider(provider, key)) errors.push(keyEnv);
   }
   return { ok: errors.length === 0, errors };
 }

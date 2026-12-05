@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { LlmProvider } from '../config/provider.js';
+import { keyMatchesProvider, type LlmProvider } from '../config/provider.js';
 import { LlmError } from './error.js';
 
 interface Prompt {
@@ -42,7 +42,7 @@ export function createLlmClient(options: {
 }): LlmClient {
   const provider = options.provider ?? 'anthropic';
   const groq = provider === 'groq';
-  if ((groq && options.apiKey.startsWith('sk-ant-')) || (!groq && options.apiKey.startsWith('gsk_')))
+  if (!keyMatchesProvider(provider, options.apiKey))
     throw new Error('The API key does not match LLM_PROVIDER');
 
   const endpoint = groq ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.anthropic.com/v1/messages';

@@ -10,3 +10,7 @@ export function parseProvider(value: string | undefined): LlmProvider | undefine
   if (value === 'groq') return 'groq';
   return undefined;
 }
+
+export function keyMatchesProvider(provider: LlmProvider, key: string) {
+  return provider === 'groq' ? !key.startsWith('sk-ant-') : !key.startsWith('gsk_');
+}
