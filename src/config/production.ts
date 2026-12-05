@@ -1,3 +1,5 @@
+import { parseProvider, providers } from './provider.js';
+
 function exactOrigin(input: string) {
   try {
     const url = new URL(input);
@@ -18,6 +20,11 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
     errors.push('ANALYSIS_DAILY_LLM_LIMIT');
 
   if (!env.GITHUB_TOKEN?.trim()) warn('GITHUB_TOKEN is unset. GitHub analysis will be skipped.');
-  if (!env.LLM_API_KEY?.trim()) warn('LLM_API_KEY is unset. Model ranking will be skipped.');
+  const provider = parseProvider(env.LLM_PROVIDER);
+  if (!provider) errors.push('LLM_PROVIDER');
+  else {
+    const { keyEnv } = providers[provider];
+    if (!env[keyEnv]?.trim()) warn(keyEnv + ' is unset. Model ranking will be skipped.');
+  }
   return { ok: errors.length === 0, errors };
 }

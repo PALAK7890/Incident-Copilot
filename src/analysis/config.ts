@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseProvider, providers } from '../config/provider.js';
 
 const integerSetting = (fallback: number, max = Number.MAX_SAFE_INTEGER) =>
   z.coerce.number().int().min(1).max(max).catch(fallback);
@@ -8,7 +9,7 @@ const configSchema = z.object({
   ANALYSIS_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(36500).default(7),
   ANALYSIS_MAX_COMMITS: z.coerce.number().int().min(1).max(100).default(30),
   LLM_DETERMINISTIC_WEIGHT: z.string().trim().min(1).transform(Number).pipe(z.number().min(0).max(1)).catch(0.4),
-  LLM_MODEL: z.string().trim().min(1).catch('claude-sonnet-5-5'),
+  LLM_MODEL: z.string().trim().optional(),
   LLM_TIMEOUT_MS: integerSetting(30000, 2_147_483_647),
   LLM_MAX_TOKENS: integerSetting(1500),
   LLM_MAX_SUSPECTS: integerSetting(5, 2_147_483_647),
@@ -18,8 +19,11 @@ const configSchema = z.object({
 });
 
 export function analysisConfig(env: NodeJS.ProcessEnv = process.env) {
+  const llmProvider = parseProvider(env.LLM_PROVIDER);
+  if (!llmProvider) throw new Error('Invalid LLM_PROVIDER');
   const values = configSchema.parse(env);
   return {
+    llmProvider,
     dailyLlmLimit: values.ANALYSIS_DAILY_LLM_LIMIT,
     pollMs: values.ANALYSIS_POLL_MS,
     lookbackDays: values.ANALYSIS_LOOKBACK_DAYS,
@@ -27,7 +31,7 @@ export function analysisConfig(env: NodeJS.ProcessEnv = process.env) {
     deterministicWeight: values.LLM_DETERMINISTIC_WEIGHT,
     topN: values.ANALYSIS_TOP_N,
     llm: {
-      model: values.LLM_MODEL,
+      model: values.LLM_MODEL || providers[llmProvider].defaultModel,
       timeoutMs: values.LLM_TIMEOUT_MS,
       maxTokens: values.LLM_MAX_TOKENS,
       maxSuspects: values.LLM_MAX_SUSPECTS,
