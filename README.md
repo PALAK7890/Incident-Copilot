@@ -301,6 +301,28 @@ Run `npm test` to compile and test the service. With `DATABASE_URL` configured a
 
 ## Evaluation
 
+### Memory retrieval benchmark
+
+After `npm run build`, run `npm run eval:memory:ci` for the offline regression gates. CI uploads `eval/memory-report.md` and `eval/memory-report.json` alongside the culprit-ranking reports. To inspect the threshold sweep locally:
+
+```sh
+npm run eval:memory -- --set=dev --embedder=local --sweep
+npm run eval:memory -- --set=heldout --embedder=local --out=eval/memory-report.md
+```
+
+The dev corpus contains 12 replicated root causes and 8 singleton distractors. The blind held-out corpus has 8 separate root causes. Three dev queries paraphrase a known cause with little shared vocabulary. Every query searches only its fixture's history. Recall@3 counts related queries with a correct match in the three returned results. MRR gives reciprocal credit for its position. For novel queries, any returned result is a false positive.
+
+| Offline local-hash-v1 at 0.75 | Related | Novel | Recall@3 | MRR | False-positive rate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dev | 12 | 6 | 0.7500 | 0.7500 | 0.0000 |
+| Held-out | 8 | 6 | 0.6250 | 0.6250 | 0.0000 |
+
+Only dev queries were used to select 0.75 from the 0.50–0.90 sweep. The highest-recall threshold with at most 15% false positives wins, with ties going to the higher threshold. Both provider defaults were frozen before the held-out run. CI checks recall and MRR floors of 0.70 on dev and 0.57 on held-out, plus a 0.05 false-positive ceiling on each. These synthetic results measure local token overlap. HTTP retrieval quality and live model performance have not been measured.
+
+For a separate external benchmark, set the three HTTP embedding variables in your private server environment. `--embedder=live` calls that service. `--embedder=record` also saves a content hash, model and six-decimal vector in `eval/recordings-embed/`. `--embedder=replay` uses those recordings with the same `EMBEDDING_MODEL` and needs no key. Missing recordings produce `replay_miss`.
+
+### Culprit ranking benchmark
+
 Build once with `npm run build`, then run `npm run eval:ci` for an offline benchmark. No database or provider credentials are required. CI uploads `eval/report.md` and `eval/report.json` together as the `deterministic-evaluation` artifact.
 
 The 15 seeded, synthetic incidents in `eval/scenarios` each include a V8 stack trace and a window of competing commits with unified diffs. Twelve name a known culprit. The remaining three represent an outage, bad input, and a culprit outside the window. The fixture tests run the production scorer to verify each label. An easy case ranks the culprit first. A hard case ranks it lower or omits it from the shortlist.
