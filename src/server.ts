@@ -1,3 +1,4 @@
+import { issuesWarning } from './postmortem/config.js';
 import { configuredEmbedder } from './memory/embeddingClient.js';
 import { providers } from './config/provider.js';
 import { validateProductionConfig } from './config/production.js';
@@ -29,7 +30,10 @@ async function start() {
   if (!token && config.pollMs !== 0 && process.env.NODE_ENV !== 'production') console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
 
   const port = Number(process.env.PORT ?? 3000);
-  const server = createApp(pool).listen(port, () => {
+  const issuesToken = process.env.GITHUB_ISSUES_TOKEN?.trim();
+  if (!issuesToken && process.env.NODE_ENV !== 'production') console.warn(issuesWarning);
+  const issues = issuesToken ? new GitHubClient({token: issuesToken}) : undefined;
+  const server = createApp(pool, undefined, {issues}).listen(port, () => {
     console.log(`Incident Copilot listening on port ${port}`);
   });
 

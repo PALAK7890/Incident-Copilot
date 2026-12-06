@@ -43,7 +43,7 @@ test('W3 allowed preflight bypasses authentication on any path', async t => {
   const request = await start(t, origin);
   const response = await request(origin, 'OPTIONS', '/unregistered');
   assert.equal(response.status, 204);
-  assert.equal(response.headers.get('access-control-allow-methods'), 'GET, POST, OPTIONS');
+  assert.equal(response.headers.get('access-control-allow-methods'), 'GET, POST, PUT, OPTIONS');
   assert.equal(response.headers.get('access-control-allow-headers'), 'Authorization, Content-Type');
   assert.equal(response.headers.get('access-control-max-age'), '600');
   assert.equal(response.headers.get('access-control-allow-credentials'), null);

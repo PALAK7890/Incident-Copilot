@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { recordEvent } from './incidents.js';
 import { queueIncidentAnalysis } from './analysis/state.js';
 import { hashKey } from './keys.js';
+import { postmortemRoutes } from './postmortem/routes.js';
+import type { IssueWriter } from './postmortem/issues.js';
 import { cors } from './cors.js';
 import { createTrafficLimits } from './ratelimit/traffic.js';
 import { normalizeIp, secondsUntilNextUtcMidnight } from './ratelimit/address.js';
@@ -37,6 +39,7 @@ const incidentFields = `id, fingerprint, message, status,
   first_seen AS "firstSeen", last_seen AS "lastSeen", event_count AS "eventCount"`;
 
 interface TrafficOptions {
+  issues?: IssueWriter;
   limits?: ReturnType<typeof rateLimitConfig>;
   clock?: () => number;
   corsOrigins?: string;
@@ -44,7 +47,7 @@ interface TrafficOptions {
 }
 
 export function createApp(pool: Pool, memory = memoryConfig(),
-  {limits = rateLimitConfig(), clock = Date.now, corsOrigins, buckets = createTrafficLimits(limits, clock)}: TrafficOptions = {}) {
+  {issues, limits = rateLimitConfig(), clock = Date.now, corsOrigins, buckets = createTrafficLimits(limits, clock)}: TrafficOptions = {}) {
   const {ipFlood, authFailures, projectApi, projectEvents} = buckets;
   const app = express();
   app.disable('x-powered-by');
@@ -126,9 +129,11 @@ export function createApp(pool: Pool, memory = memoryConfig(),
     next();
   });
 
+  api.use('/incidents/:id', postmortemRoutes(pool, issues));
   api.get('/incidents/:id', async (req, res) => {
     const result = await pool.query(
-      `SELECT ${incidentFields}, analysis_status AS "analysisStatus",
+      `SELECT ${incidentFields}, (SELECT status FROM postmortems WHERE incident_id=incidents.id) AS "postmortemStatus",
+       (SELECT github_repo FROM projects WHERE projects.id=incidents.project_id) AS "githubRepo", analysis_status AS "analysisStatus",
        analysis_error AS "analysisError", analyzed_at AS "analyzedAt",
        llm_status AS "llmStatus", llm_error AS "llmError", llm_summary AS "llmSummary",
        llm_root_cause AS "llmRootCause", ranked_at AS "rankedAt",

@@ -11,7 +11,7 @@ export function cors(origins = process.env.CORS_ORIGINS ?? ''): RequestHandler {
       res.vary('Origin');
       if (req.method === 'OPTIONS') {
         res.set({
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
           'Access-Control-Allow-Headers': 'Authorization, Content-Type',
           'Access-Control-Max-Age': '600',
         });
