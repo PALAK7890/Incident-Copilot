@@ -36,9 +36,14 @@ export function templateDraft(facts: Facts): Content {
   if (facts.regressionOf && facts.firstEvent.frames[0]) actionItems.push({
     title: 'Add a regression test for ' + facts.firstEvent.frames[0], priority: 'medium', owner: null});
   if (!actionItems.length) actionItems.push({title: 'Review this incident and add follow-up actions', priority: 'low', owner: null});
-  const rootCause = i.note || fix ? 'Recorded fix: ' + [i.note, fix && '(commit ' + fix + ')'].filter(Boolean).join(' ') + '.'
-    : top ? 'Most likely related change: ' + top.sha.slice(0,7) + ' ' + top.message + ' (score ' + Math.round(top.score * 100) + '%). Not confirmed.'
-    : 'Undetermined.';
+  let rootCause = 'Undetermined.';
+  if (i.note || fix) {
+    rootCause = 'Recorded fix: ' + [i.note, fix && '(commit ' + fix + ')'].filter(Boolean).join(' ') + '.';
+  } else if (top) {
+    const prefix = 'Most likely related change: ' + top.sha.slice(0,7) + ' ';
+    const qualification = ' (score ' + Math.round(top.score * 100) + '%). Not confirmed.';
+    rootCause = prefix + boundedText(top.message, 1500 - prefix.length - qualification.length) + qualification;
+  }
   return {...cleanProse({
     summary: redactSecrets(i.title).slice(0,700) + ' occurred ' + i.eventCount + ' times in ' + redactSecrets(i.project).slice(0,300) +
       ' between ' + i.firstSeen + ' and ' + i.lastSeen + (i.resolvedAt ? ' and was resolved at ' + i.resolvedAt : '. Resolution time was not recorded') + '.',

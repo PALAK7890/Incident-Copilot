@@ -40,6 +40,9 @@ test('P3 templates distinguish fixes, hypotheses and missing evidence', () => {
   assert.match(d.impact,/1h 0m/);
   const f = {...facts,incident:{...facts.incident,note:null,fixSha:null}};
   assert.equal(templateDraft(f).rootCause,'Most likely related change: abc1234 change payment (score 74%). Not confirmed.');
+  const longMessage = {...f.suspects[0]!, message:'x'.repeat(3000)};
+  const hypothesis = templateDraft({...f,suspects:[longMessage]}).rootCause;
+  assert.ok(hypothesis.length <= 1500 && hypothesis.endsWith('(score 74%). Not confirmed.'));
   assert.equal(templateDraft({...f,suspects:[]}).rootCause,'Undetermined.');
   assert.equal(templateDraft(f).actionItems[0]?.priority,'high');
   assert.equal(templateDraft({...facts,regressionOf:null}).actionItems[0]?.priority,'low');
