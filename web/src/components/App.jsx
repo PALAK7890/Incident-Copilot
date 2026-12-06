@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {createApiClient} from '../lib/api';
+import {createApiClient, pollErrorMessage} from '../lib/api';
 import {addConnection, readConnections, removeConnection} from '../lib/connections';
 import {mergeIncidents, severity, statuses} from '../lib/incidents';
 import {createPoller} from '../lib/poller';
@@ -15,12 +15,11 @@ function ProjectSync({client, id, onRows, onError}) {
   useEffect(() => {
     let live = true;
     const refresh = async () => {
-      try {
-        const rows = await client.fetchAllIncidents();
-        if (live) onRows(id, rows);
-      } catch (error) { if (live) onError(id, error.message); throw error; }
+      const rows = await client.fetchAllIncidents();
+      if (live) onRows(id, rows);
     };
-    const poller = createPoller(refresh, {immediate: true});
+    const poller = createPoller(refresh, {immediate: true,
+      onError: (error, delay) => onError(id, pollErrorMessage(error, delay))});
     return () => { live = false; poller.stop(); };
   }, [client, id, onRows, onError]);
   return null;
@@ -49,7 +48,12 @@ export function App({makeClient = createApiClient, createRenderer}) {
     const client = selected && clients.get(selected.projectId);
     if (!client) return;
     let live = true, sequence = 0;
-    async function refresh() {
+    function showError(message) {
+      setDetailState(prev => ({
+        selection: selected, data: prev?.selection === selected ? prev.data : null, error: message,
+      }));
+    }
+    async function refresh(polling = false) {
       const version = ++sequence;
       try {
         const data = await client.getIncident(selected.id);
@@ -64,13 +68,13 @@ export function App({makeClient = createApiClient, createRenderer}) {
           return {...prev, [selected.projectId]: {...p, rows: mergeIncidents(p.rows, rows).incidents}};
         });
       } catch (error) {
-        if (live && version === sequence) setDetailState(prev => ({
-          selection: selected, data: prev?.selection === selected ? prev.data : null, error: error.message,
-        }));
+        if (!live || version !== sequence) return;
+        if (!polling) showError(error.message);
         throw error;
       }
     }
-    const poller = createPoller(refresh, {immediate: true});
+    const poller = createPoller(() => refresh(true), {immediate: true,
+      onError: (error, delay) => showError(pollErrorMessage(error, delay))});
     detailRequest.current = {selection: selected, refresh};
     return () => { live = false; poller.stop(); detailRequest.current = null; };
   }, [selected, clients]);
