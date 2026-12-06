@@ -13,9 +13,9 @@ const saved={status:'draft',generatedBy:'template',error:'daily_limit',version:4
 const pending={...saved,status:'pending',generatedBy:null,content:null};
 const client=()=>({getDraft:vi.fn().mockResolvedValue(saved),generateDraft:vi.fn().mockResolvedValue('pending'),
   saveDraft:vi.fn(),downloadDraft:vi.fn(),createIssue:vi.fn()});
-function view(api,status='draft',state='resolved') {
+function view(api,status='draft',state='resolved',githubRepo='owner/payments') {
   return render(<DetailPanel client={api} label="Local" incident={detail(incident('id',{status:state,message:hostile}),
-    {postmortemStatus:status,githubRepo:'owner/payments'})}/>);
+    {postmortemStatus:status,githubRepo})}/>);
 }
 const click=name=>fireEvent.click(screen.getByRole('button',{name}));
 test('P37 resolved incidents generate on demand and poll until draft, failure or deadline',async()=>{
@@ -79,6 +79,16 @@ test('P40 download authenticates by header and saves a blob with the incident fi
   expect(filename).toBe('incident-id-postmortem.md'); expect(create.mock.calls[0][0].size).toBe(7);
   const [url,init]=transport.mock.calls[0]; expect(url).toBe(connection.endpoint+'/incidents/id/postmortem.md');
   expect(init.headers.Authorization).toBe('Bearer '+connection.apiKey); expect(url).not.toContain(connection.apiKey);
+});
+test('issue confirmation requires a named destination repository',async()=>{
+  const api=client();
+  view(api,'draft','resolved',null);
+  await screen.findByLabelText('Summary');
+  expect(screen.getByRole('button',{name:'Create GitHub issue'}).disabled).toBe(true);
+  click('Create GitHub issue');
+  expect(screen.queryByRole('button',{name:'Confirm issue creation'})).toBeNull();
+  expect(screen.getByText(/Connect a GitHub repository to this project/)).toBeTruthy();
+  expect(api.createIssue).not.toHaveBeenCalled();
 });
 test('a follow-up created in another tab disables publishing and links the existing issue',async()=>{
   const url='https://github.com/owner/payments/issues/7';

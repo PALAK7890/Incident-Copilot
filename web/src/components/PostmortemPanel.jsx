@@ -67,6 +67,7 @@ export function PostmortemPanel({incident, client}) {
     document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),0);
   }
   const issue = draft?.githubIssue;
+  const repository = incident.githubRepo?.trim();
   return <section aria-label="Postmortem" className="postmortem"><h3>Postmortem</h3>
     {(!status || status === 'failed') && <>{status === 'failed' && <p>Draft generation failed.</p>}
       <button disabled={busy} onClick={() => generate(false)}>Generate draft</button></>}
@@ -82,11 +83,12 @@ export function PostmortemPanel({incident, client}) {
       <div className="actions">
         <button disabled={busy} onClick={() => draft.edited || dirty ? setConfirm('overwrite') : generate(false)}>Regenerate</button>
         <button disabled={busy || dirty} onClick={() => act(download)}>Download Markdown</button>
-        <button disabled={busy || dirty || !!issue} onClick={() => setConfirm('issue')}>Create GitHub issue</button>
+        <button disabled={busy || dirty || !!issue || !repository} onClick={() => setConfirm('issue')}>Create GitHub issue</button>
       </div>
+      {!repository && !issue && <p>Connect a GitHub repository to this project to create a follow-up issue.</p>}
       {dirty && <p>Save your edits before downloading or sharing.</p>}
       {issue && <a href={issue.url} target="_blank" rel="noreferrer">View GitHub issue #{issue.number}</a>}
-      {confirm && <div>{confirm === 'issue' ? <><p>Create a follow-up issue in {incident.githubRepo || 'the project repository'}?
+      {confirm && (confirm !== 'issue' || repository) && <div>{confirm === 'issue' ? <><p>Create a follow-up issue in {repository}?
         {' '}The issue will be visible to everyone who can see this repository.</p>
         <button disabled={busy} onClick={() => act(async () => {
           const githubIssue = await client.createIssue(id); setDraft(d => ({...d,githubIssue}));
