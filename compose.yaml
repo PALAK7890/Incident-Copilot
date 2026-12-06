@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: local-development
       POSTGRES_DB: incident_copilot
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U incident -d incident_copilot"]
       interval: 2s
@@ -14,5 +14,6 @@ services:
       retries: 20
     volumes:
       - incident_data:/var/lib/postgresql/data
+
 volumes:
   incident_data:
