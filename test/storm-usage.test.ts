@@ -32,3 +32,16 @@ test('L22 reservations reset at UTC midnight independently per project', databas
   const {rows} = await f.db.query('SELECT day::text, sum(events)::int AS total FROM project_usage GROUP BY day ORDER BY day');
   assert.deepEqual(rows, [{day:'2026-01-01',total:2},{day:'2026-01-02',total:2}]);
 });
+
+test('a failed ingestion rolls back its incident but keeps its daily reservation', database, async t => {
+  const f = await trafficFixture(t, {eventsPerDay:1});
+  // Force the event write to fail after the incident upsert.
+  await f.db.query("ALTER TABLE events ADD CONSTRAINT fail_write CHECK (release IS NULL)");
+  t.mock.method(console, 'error', () => {});
+  const rejected = await f.post(f.key, {message:'test rollback', release:'reject'});
+  assert.equal(rejected.status, 500);
+  assert.equal((await f.db.query('SELECT id FROM events')).rowCount, 0);
+  assert.equal((await f.db.query('SELECT id FROM incidents')).rowCount, 0);
+  await limited(await f.post(), 'daily', 30);
+  assert.deepEqual((await f.db.query('SELECT events FROM project_usage')).rows, [{events:1}]);
+});
