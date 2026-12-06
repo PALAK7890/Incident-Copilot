@@ -71,6 +71,8 @@ Provider pricing and free-tier limits change. Check Render and Netlify's current
 | `EMBEDDING_API_KEY` | With `http` | Unset | Server-side bearer credential for the embeddings service. |
 | `SIMILAR_K` | No | `3` | Maximum number of matches in incident detail. Use a positive integer. |
 | `SIMILAR_MIN_SIMILARITY` | No | `0.75` | Minimum semantic cosine similarity in (0, 1]. Invalid values for either search setting use its default. |
+| `PM_DAILY_LIMIT` | No | `20` | Successful model-written drafts per project per UTC day. Use zero for template-only generation. |
+| `GITHUB_ISSUES_TOKEN` | No | unset | Fine-grained token for confirmed follow-up issues. Store as a backend secret. |
 | `ANALYSIS_DAILY_LLM_LIMIT` | No | `100` | Maximum successfully model-ranked incidents per project per UTC day. Zero disables new paid reviews. |
 | `ANALYSIS_POLL_MS` | No | `5000` | Worker polling interval in milliseconds. Zero disables polling. |
 | `ANALYSIS_LOOKBACK_DAYS` | No | `7` | Commit search window before the first occurrence. |
@@ -113,6 +115,16 @@ Compose keeps the database on its internal network, persists data in a named vol
 | `RELEASE` | No | Current Git SHA if available | Demo application's deployed revision. |
 | `DEMO_PORT`, `DEMO_BUG`, `DEMO_URL` | No | `3001`, healthy, local demo URL | Demo listener, failure mode and trigger target. |
 | `EVAL_PRICE_IN_PER_MTOK`, `EVAL_PRICE_OUT_PER_MTOK` | No | Unset | Offline evaluation report inputs for optional per-million-token cost estimates. |
+
+## Postmortems
+
+Open a resolved incident in the dashboard and select **Generate draft**. A background worker builds the timeline from recorded events, suspect rankings and the resolution. Older incidents can lack a resolution timestamp. The timeline omits that entry when the time is unknown. The configured model writes the summary, impact, root cause, contributing factors and action items from those facts. The worker redacts credentials and replaces unverified commit references.
+
+When the model is unavailable, returns invalid prose twice, or reaches the project's `PM_DAILY_LIMIT`, the worker saves a deterministic template. The default allowance is 20 model-written drafts per UTC day. Unchanged, unedited model drafts can be reused. Templates and cache hits use no slots.
+
+Edit the prose and select **Save draft**. Saves carry the version you opened. If another editor has saved a change, your text stays visible until you reload. The timeline is read-only. Regenerating a saved edit asks for confirmation. **Download Markdown** exports the saved version using your existing project authentication.
+
+Review the draft before sharing. **Create GitHub issue** names the project's repository and asks for confirmation. The issue will be visible to everyone who can see this repository. Only that explicit action posts to GitHub. The saved link identifies the follow-up on later visits. For this feature, create a fine-grained personal access token limited to the target repository, grant **Issues: Read and write**, and set `GITHUB_ISSUES_TOKEN` in the backend environment. The analysis token can keep read-only access.
 
 **Key rotation.** Each project has one active key hash. To retain incident history, generate a replacement with the service's `createKey()` helper and use `hashKey()` to update that project's `projects.api_key_hash` in a parameterized transaction. Coordinate the cutover with every SDK producer and dashboard tab because the old key stops authenticating as soon as the transaction commits. Store and distribute the replacement through your secret manager. For GitHub, model-ranking and HTTP embedding credentials, set the replacement on the Render service, redeploy, verify analysis, and revoke the old provider credential.
 
