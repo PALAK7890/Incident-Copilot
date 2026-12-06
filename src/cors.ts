@@ -7,6 +7,7 @@ export function cors(origins = process.env.CORS_ORIGINS ?? ''): RequestHandler {
     const origin = req.get('Origin');
     if (origin && allowed.has(origin)) {
       res.set('Access-Control-Allow-Origin', origin);
+      res.set('Access-Control-Expose-Headers', 'Retry-After');
       res.vary('Origin');
       if (req.method === 'OPTIONS') {
         res.set({

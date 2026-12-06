@@ -5,6 +5,11 @@ import { recordEvent } from './incidents.js';
 import { queueIncidentAnalysis } from './analysis/state.js';
 import { hashKey } from './keys.js';
 import { cors } from './cors.js';
+import { createRateLimiter } from './ratelimit/bucket.js';
+import { normalizeIp, secondsUntilNextUtcMidnight } from './ratelimit/address.js';
+import { rateLimitConfig } from './ratelimit/config.js';
+import { rateLimited } from './ratelimit/http.js';
+import { reserveDailyEvent } from './ratelimit/usage.js';
 
 import { redactSecrets } from './redact.js';
 import { findSimilar } from './memory/search.js';
@@ -31,10 +36,21 @@ const listQuery = z.object({
 const incidentFields = `id, fingerprint, message, status,
   first_seen AS "firstSeen", last_seen AS "lastSeen", event_count AS "eventCount"`;
 
-export function createApp(pool: Pool, memory = memoryConfig()) {
+interface TrafficOptions {
+  limits?: ReturnType<typeof rateLimitConfig>;
+  clock?: () => number;
+  corsOrigins?: string;
+}
+
+export function createApp(pool: Pool, memory = memoryConfig(),
+  {limits = rateLimitConfig(), clock = Date.now, corsOrigins}: TrafficOptions = {}) {
+  const bucket = (limit: number) => createRateLimiter({limit, maxKeys: limits.maxKeys, clock});
+  const ipFlood = bucket(limits.ipPerMin), authFailures = bucket(limits.authFailPerMin);
+  const projectApi = bucket(limits.apiPerMin), projectEvents = bucket(limits.eventsPerMin);
   const app = express();
   app.disable('x-powered-by');
-  app.use(cors());
+  app.set('trust proxy', limits.trustProxy);
+  app.use(cors(corsOrigins));
 
   app.get('/health', async (_req, res) => {
     await pool.query('SELECT 1');
@@ -43,11 +59,18 @@ export function createApp(pool: Pool, memory = memoryConfig()) {
 
   const api = express.Router();
   api.use(async (req, res, next) => {
+    const ip = normalizeIp(req.ip);
+    const flood = ipFlood.take(ip);
+    if (!flood.allowed) return rateLimited(res, 'ip', flood.retryAfterSec);
+    const auth = authFailures.peek(ip);
+    if (!auth.allowed) return rateLimited(res, 'auth', auth.retryAfterSec);
+
     const key = /^Bearer (ic_[0-9a-f]{64})$/i.exec(req.get('authorization') ?? '')?.[1];
     const project = key && (await pool.query(
       'SELECT id FROM projects WHERE api_key_hash = $1', [hashKey(key)],
     )).rows[0];
     if (!project) {
+      authFailures.take(ip);
       res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Invalid project API key' });
       return;
     }
@@ -55,14 +78,28 @@ export function createApp(pool: Pool, memory = memoryConfig()) {
     next();
   });
 
-  api.post('/events', express.json({ limit: '256kb' }), async (req, res) => {
+  api.post('/events', (_req, res, next) => {
+    const result = projectEvents.take(res.locals.projectId);
+    if (!result.allowed) return rateLimited(res, 'project', result.retryAfterSec);
+    next();
+  }, express.json({ limit: '256kb' }), async (req, res) => {
     const parsed = eventBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid event', details: parsed.error.flatten().fieldErrors });
       return;
     }
+    const now = clock();
+    if (!await reserveDailyEvent(pool, res.locals.projectId, limits.eventsPerDay, now)) {
+      return rateLimited(res, 'daily', secondsUntilNextUtcMidnight(now));
+    }
     const { message, stackTrace, release, environment } = parsed.data;
     res.status(201).json(await recordEvent(pool, res.locals.projectId, message, stackTrace, { release, environment }));
+  });
+
+  api.use((_req, res, next) => {
+    const result = projectApi.take(res.locals.projectId);
+    if (!result.allowed) return rateLimited(res, 'project', result.retryAfterSec);
+    next();
   });
 
   api.get('/incidents', async (req, res) => {
