@@ -1,3 +1,4 @@
+import { productionRateLimitErrors } from '../ratelimit/config.js';
 import { httpBase, httpModel } from '../memory/embeddingClient.js';
 import { keyMatchesProvider, parseProvider, providers } from './provider.js';
 
@@ -20,6 +21,7 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
   if (limit !== undefined && (!/^\d+$/.test(limit) || !Number.isSafeInteger(Number(limit))))
     errors.push('ANALYSIS_DAILY_LLM_LIMIT');
 
+  errors.push(...productionRateLimitErrors(env));
   if (!env.GITHUB_TOKEN?.trim()) warn('GITHUB_TOKEN is unset. GitHub analysis will be skipped.');
   const embedding = env.EMBEDDING_PROVIDER ?? 'local';
   if (embedding === 'http') {

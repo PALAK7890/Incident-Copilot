@@ -48,7 +48,7 @@ test('M16 settings use offline defaults and validate http configuration by varia
   for (const invalid of ['-1','0','bad','2']) assert.equal(memoryConfig({SIMILAR_MIN_SIMILARITY:invalid}).minSimilarity,config.minSimilarity);
   assert.deepEqual(memoryConfig({EMBEDDING_PROVIDER:'http',SIMILAR_MIN_SIMILARITY:'1',SIMILAR_K:'4'}),
     {provider:'http',k:4,minSimilarity:1});
-  const env = {NODE_ENV:'production', DATABASE_URL:'postgres://example', CORS_ORIGINS:'https://example.test'};
+  const env = {NODE_ENV:'production', TRUST_PROXY:'0', DATABASE_URL:'postgres://example', CORS_ORIGINS:'https://example.test'};
   assert.deepEqual(validateProductionConfig({...env,EMBEDDING_PROVIDER:'http'},() => {}).errors.sort(),
     ['EMBEDDING_API_KEY','EMBEDDING_BASE_URL','EMBEDDING_MODEL']);
   assert.deepEqual(validateProductionConfig({...env,EMBEDDING_PROVIDER:'other'},() => {}).errors,['EMBEDDING_PROVIDER']);

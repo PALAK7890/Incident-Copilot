@@ -11,6 +11,7 @@ cat > "$INCIDENT_ENV_FILE" <<EOF
 POSTGRES_PASSWORD=smoke-only
 DATABASE_URL=postgres://incident:smoke-only@db:5432/incident_copilot
 CORS_ORIGINS=$origin
+TRUST_PROXY=0
 PORT=$port
 GITHUB_TOKEN=
 LLM_API_KEY=

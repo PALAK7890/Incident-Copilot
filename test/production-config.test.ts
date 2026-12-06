@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { validateProductionConfig } from '../src/config/production.js';
 
 const env = {
-  NODE_ENV: 'production', DATABASE_URL: 'postgresql://localhost/incident', PORT: '8080',
+  NODE_ENV: 'production', TRUST_PROXY: '0', DATABASE_URL: 'postgresql://localhost/incident', PORT: '8080',
   CORS_ORIGINS: 'https://a.com,http://localhost:5173', ANALYSIS_DAILY_LLM_LIMIT: '100',
   GITHUB_TOKEN: 'placeholder-a', LLM_API_KEY: 'placeholder-b',
 };
