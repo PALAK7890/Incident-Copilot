@@ -12,6 +12,8 @@ POSTGRES_PASSWORD=smoke-only
 DATABASE_URL=postgres://incident:smoke-only@db:5432/incident_copilot
 CORS_ORIGINS=$origin
 TRUST_PROXY=0
+RATE_LIMIT_IP_PER_MIN=1
+EVENTS_PER_MIN_PER_PROJECT=1
 PORT=$port
 GITHUB_TOKEN=
 LLM_API_KEY=
@@ -48,4 +50,10 @@ test "$(curl -sS -D "$scratch/headers" -o /dev/null -w '%{http_code}' -X OPTIONS
   -H 'Access-Control-Request-Headers: Authorization' "$base/incidents")" = 204
 tr -d '\r' < "$scratch/headers" | grep -Fxiq "Access-Control-Allow-Origin: $origin"
 "${compose[@]}" exec -T backend sh -ec 'test "$(id -un)" = node && awk "/^Uid:/ { exit (\$2 == 0) }" /proc/1/status'
-echo 'D18 and D19 passed'
+# L38 The first unauthenticated GET consumed the single flood token. Preflight and
+# the container health check share the listener and must remain available.
+test "$(curl -sS -D "$scratch/limited-headers" -o "$scratch/limited-body" -w '%{http_code}' "$base/incidents")" = 429
+tr -d '\r' < "$scratch/limited-headers" | grep -Eiq '^retry-after: [1-9][0-9]*$'
+grep -Fq '"scope":"ip"' "$scratch/limited-body"
+test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/health")" = 200
+echo 'D18, D19 and L38 passed'
