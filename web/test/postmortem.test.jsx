@@ -35,6 +35,18 @@ test('P37 resolved incidents generate on demand and poll until draft, failure or
   expect(screen.getByText(/still working/)).toBeTruthy();
   const n=api.getDraft.mock.calls.length; expect(n).toBeGreaterThan(30); await advance(12000); expect(api.getDraft).toHaveBeenCalledTimes(n);
 });
+test('draft polling follows the service retry hint and resumes after the delay',async()=>{
+  vi.useFakeTimers();
+  const api=client();
+  api.getDraft.mockRejectedValueOnce(new ApiError('rate_limited',30));
+  view(api,'pending');
+  const advance=ms=>act(async()=>vi.advanceTimersByTimeAsync(ms));
+  await advance(3000);
+  expect(screen.getByRole('alert').textContent).toContain('Retrying in 30 seconds');
+  await advance(29999); expect(api.getDraft).toHaveBeenCalledTimes(1);
+  await advance(1); expect(api.getDraft).toHaveBeenCalledTimes(2);
+  expect(screen.getByLabelText('Summary').value).toBe('First summary');
+});
 test('detail refresh discovers drafts generated elsewhere without replacing unsaved prose',async()=>{
   const api=client();
   const panel=s=><DetailPanel client={api} label="Local" incident={detail(incident('id',{status:'resolved'}),{postmortemStatus:s})}/>;

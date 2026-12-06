@@ -1,4 +1,6 @@
 import React, {useCallback, useEffect, useState} from 'react';
+import {pollErrorMessage} from '../lib/api';
+import {createPoller} from '../lib/poller';
 import {DraftEditor} from './DraftEditor';
 
 const generationErrors = {
@@ -32,19 +34,17 @@ export function PostmortemPanel({incident, client}) {
   },[id,client,accept,status,draft?.status]);
   useEffect(() => {
     if (!polling || timedOut) return;
-    let active = true, timer;
-    async function poll() {
-      try {
-        const row = await client.getDraft(id);
-        if (!active) return;
-        accept(row);
-        if (row.status !== 'pending' && row.status !== 'running') return;
-      } catch (e) { if (active) setError(e); }
-      if (active) timer = setTimeout(poll,3000);
-    }
-    timer = setTimeout(poll,3000);
-    const deadline = setTimeout(() => { active=false; clearTimeout(timer); setTimedOut(true); },120000);
-    return () => { active=false; clearTimeout(timer); clearTimeout(deadline); };
+    let active = true;
+    const poller = createPoller(async () => {
+      const row = await client.getDraft(id);
+      if (active) accept(row);
+    }, {
+      intervalMs: 3000,
+      onError: (failure, delay) => setError(new Error(pollErrorMessage(failure, delay))),
+    });
+    function stop() { active = false; poller.stop(); }
+    const deadline = setTimeout(() => { stop(); setTimedOut(true); setError(null); },120000);
+    return () => { stop(); clearTimeout(deadline); };
   },[polling,timedOut,id,client,accept]);
 
   async function act(fn) {
