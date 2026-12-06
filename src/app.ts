@@ -69,7 +69,8 @@ export function createApp(pool: Pool, memory = memoryConfig(),
       'SELECT id FROM projects WHERE api_key_hash = $1', [hashKey(key)],
     )).rows[0];
     if (!project) {
-      authFailures.take(ip);
+      const failure = authFailures.take(ip);
+      if (!failure.allowed) return rateLimited(res, 'auth', failure.retryAfterSec);
       res.set('WWW-Authenticate', 'Bearer').status(401).json({ error: 'Invalid project API key' });
       return;
     }

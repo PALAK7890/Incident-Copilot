@@ -62,3 +62,11 @@ test('L19 project API and ingestion budgets work independently', database, async
   await f.post(other); await limited(await f.post(other), 'project');
   assert.equal((await f.request('/incidents', other)).status, 200);
 });
+
+test('overlapping failed lookups share the same authentication allowance', database, async t => {
+  const f = await trafficFixture(t, {authFailPerMin:2});
+  const badKey = createKey();
+  const responses = await Promise.all(Array.from({length:8}, () => f.request('/incidents', badKey)));
+  assert.equal(responses.filter(res => res.status === 401).length, 2);
+  for (const res of responses.filter(r => r.status !== 401)) await limited(res, 'auth', 30);
+});
