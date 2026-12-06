@@ -8,6 +8,8 @@ export async function useSdk(apiKey: string): Promise<ErrorRequestHandler> {
   await captureException(new TypeError('example'), { release: 'v1', environment: 'test' });
   await flush(100);
   const stats: DeliveryStats = getStats();
+  const throttled: number = stats.droppedThrottled;
+  void throttled;
   if (stats.sent) close();
   return middleware;
 }
