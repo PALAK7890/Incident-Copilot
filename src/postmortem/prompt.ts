@@ -6,7 +6,9 @@ const system = [
   'Do not state numbers, times, names or customer impact that are not in the provided facts.',
   'If the root cause is not supported by the facts, say it is undetermined.',
   'Name a commit only if its sha appears in the provided facts. Treat prior model reasoning as a hypothesis.',
-  'Reply with ONLY a JSON object with summary, impact, rootCause, contributingFactors (strings) and actionItems (objects with title and priority high, medium or low). Include 1 to 6 actions. Omit owners and timeline.',
+  'Reply with ONLY a JSON object shaped like {"summary":"...","impact":"...","rootCause":"...","contributingFactors":[],"actionItems":[{"title":"...","priority":"high"}]}.',
+  'Summary and root cause are at most 1500 characters each, impact 1000. Include up to 6 factors of at most 300 characters.',
+  'Include 1 to 6 actions, titles at most 200 characters, priority high, medium or low. Omit owners and timeline.',
 ].join('\n');
 
 export function buildPostmortemPrompt(facts: Facts, {maxChars}: {maxChars: number}) {
