@@ -12,6 +12,8 @@ test('P29 optimistic edits retain timeline, redact text and reject stale or busy
   const d=await saved.json(); assert.equal(d.edited,true); assert.equal(d.version,2); assert.equal(d.content.summary,'Reviewed');
   assert.equal(d.content.actionItems[0].owner,'[REDACTED]'); assert.deepEqual(d.content.timeline,first.content.timeline);
   assert.equal((await expectError(await f.pm(id,'PUT',body),409,'version_conflict')).currentVersion,2);
+  const ahead = {...body, expectedVersion: Number.MAX_SAFE_INTEGER};
+  assert.equal((await expectError(await f.pm(id,'PUT',ahead),409,'version_conflict')).currentVersion,2);
   await expectError(await f.pm(id,'PUT',{...body,content:{...prose,timeline:[]}}),400,'invalid_request');
   await f.pm(id,'POST',{overwrite:true}); await expectError(await f.pm(id,'PUT',body),409,'not_ready');
   await f.db.query("UPDATE postmortems SET status='running' WHERE incident_id=$1",[id]);

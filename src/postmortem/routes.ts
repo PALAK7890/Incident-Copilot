@@ -56,7 +56,7 @@ export function postmortemRoutes(db: Pool, issues?: IssueWriter) {
     if (!body.success) return res.status(400).json({error:'invalid_request'});
     const args = [res.locals.incident.id,res.locals.projectId];
     const result = await db.query(`UPDATE postmortems SET content=$3::jsonb || jsonb_build_object('timeline',content->'timeline'),
-      edited=true, version=version+1, updated_at=now() WHERE ` + scope + " AND status='draft' AND version=$4 RETURNING " + fields,
+      edited=true, version=version+1, updated_at=now() WHERE ` + scope + " AND status='draft' AND version=$4::bigint RETURNING " + fields,
       [...args,cleanProse(body.data.content),body.data.expectedVersion]);
     if (result.rowCount) return res.json(result.rows[0]);
     const {rows: [row]} = await db.query('SELECT status,version FROM postmortems WHERE ' + scope,args);
