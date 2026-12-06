@@ -35,6 +35,14 @@ test('P37 resolved incidents generate on demand and poll until draft, failure or
   expect(screen.getByText(/still working/)).toBeTruthy();
   const n=api.getDraft.mock.calls.length; expect(n).toBeGreaterThan(30); await advance(12000); expect(api.getDraft).toHaveBeenCalledTimes(n);
 });
+test('detail refresh discovers drafts generated elsewhere without replacing unsaved prose',async()=>{
+  const api=client();
+  const panel=s=><DetailPanel client={api} label="Local" incident={detail(incident('id',{status:'resolved'}),{postmortemStatus:s})}/>;
+  const page=render(panel(null)); expect(api.getDraft).not.toHaveBeenCalled();
+  page.rerender(panel('draft')); const summary=await screen.findByLabelText('Summary');
+  fireEvent.change(summary,{target:{value:'Work in progress'}}); page.rerender(panel('draft'));
+  expect(screen.getByLabelText('Summary').value).toBe('Work in progress'); expect(api.getDraft).toHaveBeenCalledTimes(1);
+});
 test('P38 prose is editable, the timeline is read only, and hostile markup stays text',async()=>{
   view(client()); await screen.findByText('Built from recorded events');
   expect(screen.getByText(/built from recorded facts only/).textContent).toContain('Daily model limit reached');

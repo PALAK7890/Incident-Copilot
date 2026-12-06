@@ -9,9 +9,8 @@ const generationErrors = {
 
 export function PostmortemPanel({incident, client}) {
   const id = incident.id;
-  const [initial] = useState(incident.postmortemStatus);
   const [draft,setDraft] = useState(null), [local,setLocal] = useState(null);
-  const [status,setStatus] = useState(initial || null), [busy,setBusy] = useState(false);
+  const [status,setStatus] = useState(incident.postmortemStatus || null), [busy,setBusy] = useState(false);
   const [error,setError] = useState(null), [dirty,setDirty] = useState(false);
   const [confirm,setConfirm] = useState(''), [timedOut,setTimedOut] = useState(false);
   const accept = useCallback(row => {
@@ -23,11 +22,14 @@ export function PostmortemPanel({incident, client}) {
   },[]);
   const polling = status === 'running' || status === 'pending';
   useEffect(() => {
-    if (!initial || initial === 'pending' || initial === 'running') return;
+    if (!status && incident.postmortemStatus) setStatus(incident.postmortemStatus);
+  },[incident.postmortemStatus,status]);
+  useEffect(() => {
+    if (status !== 'draft' || draft?.status === 'draft') return;
     let active = true;
     client.getDraft(id).then(row => active && accept(row)).catch(e => active && setError(e));
     return () => { active = false; };
-  },[id,client,accept,initial]);
+  },[id,client,accept,status,draft?.status]);
   useEffect(() => {
     if (!polling || timedOut) return;
     let active = true, timer;
