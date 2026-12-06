@@ -43,6 +43,19 @@ test('P19 a worker converts a pending draft into version one with a database tim
   const tx=await f.db.connect();
   try { assert.deepEqual(draft.content.timeline,buildTimeline((await loadFacts(tx,id)).facts)); } finally {tx.release();}
 });
+test('recurrences use the full database timestamp when resolutions fall in the same millisecond',database,async t => {
+  const f = await pmFixture(t);
+  const title = 'Recurring payment failure';
+  const prior = await f.incident({title});
+  const current = await f.incident({title});
+  const later = await f.incident({title});
+  await f.db.query('UPDATE incidents SET resolved_at=$2 WHERE id=$1',[prior,'2026-03-15T12:00:00.000100Z']);
+  await f.db.query('UPDATE incidents SET first_seen=$2 WHERE id=$1',[current,'2026-03-15T12:00:00.000200Z']);
+  await f.db.query('UPDATE incidents SET resolved_at=$2 WHERE id=$1',[later,'2026-03-15T12:00:00.000300Z']);
+  const draft = await f.ready(current);
+  const recurrence = draft.content.timeline.find((entry: {kind: string}) => entry.kind === 'regression');
+  assert.equal(recurrence?.text,'Recurrence of incident #' + prior + ', previously resolved');
+});
 test('P20 a worker without a model saves a usable template',database,async t => {
   const f=await pmFixture(t),id=await f.incident(); await f.pm(id,'POST');
   await runPostmortemOnce({...f.deps,llm:null});

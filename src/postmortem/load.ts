@@ -5,7 +5,7 @@ import type { Facts } from './facts.js';
 
 export async function loadFacts(db: PoolClient, id: string) {
   const {rows: [i]} = await db.query(
-    `SELECT i.project_id,i.message,i.fingerprint,i.event_count,i.first_seen,i.last_seen,i.resolved_at,
+    `SELECT i.project_id,i.message,i.event_count,i.first_seen,i.last_seen,i.resolved_at,
        i.analyzed_at,i.resolution_note,i.fix_commit_sha,i.llm_summary,i.llm_root_cause,
        p.name,pm.generated_by,pm.input_hash,pm.edited FROM incidents i
      JOIN projects p ON p.id=i.project_id JOIN postmortems pm ON pm.incident_id=i.id
@@ -17,8 +17,10 @@ export async function loadFacts(db: PoolClient, id: string) {
   const suspects = await db.query<Facts['suspects'][number]>(
     'SELECT commit_sha AS sha, score, message, llm_reasoning AS reasoning FROM suspects WHERE incident_id=$1 ORDER BY rank,id', [id]);
   const previous = await db.query(
-    `SELECT id, resolved_at, last_seen FROM incidents WHERE project_id=$1 AND id<>$2 AND fingerprint=$3
-     AND status='resolved' AND coalesce(resolved_at,last_seen) <= $4`, [i.project_id,id,i.fingerprint,i.first_seen]);
+    `SELECT prior.id, prior.resolved_at, prior.last_seen FROM incidents prior
+     JOIN incidents target ON prior.project_id=target.project_id AND prior.fingerprint=target.fingerprint
+     WHERE target.id=$1 AND prior.id<>target.id AND prior.status='resolved'
+       AND coalesce(prior.resolved_at,prior.last_seen) <= target.first_seen`, [id]);
   const stack = event?.stack_trace ?? '';
   const facts: Facts = {
     incident: {title: i.message, project: i.name, eventCount: i.event_count, firstSeen: i.first_seen.toISOString(),
