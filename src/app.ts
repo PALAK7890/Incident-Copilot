@@ -93,7 +93,7 @@ export function createApp(pool: Pool, memory = memoryConfig(),
       return rateLimited(res, 'daily', secondsUntilNextUtcMidnight(now));
     }
     const { message, stackTrace, release, environment } = parsed.data;
-    res.status(201).json(await recordEvent(pool, res.locals.projectId, message, stackTrace, { release, environment }));
+    res.status(201).json(await recordEvent(pool, res.locals.projectId, message, stackTrace, { release, environment }, limits.retained));
   });
 
   api.use((_req, res, next) => {
