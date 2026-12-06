@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS postmortems (
   error text,
   generated_at timestamptz,
   last_paid_at timestamptz,
+  paid_on_day integer NOT NULL DEFAULT 0,
   github_issue_url text,
   github_issue_number integer,
   issue_lock_at timestamptz,

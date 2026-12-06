@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 type Stage = 'analysis' | 'ranking' | 'embedding' | 'postmortem';
 const leaseMs = 60_000;
 
-export async function claimWork(db: Pool, stage: Stage, at?: Date) {
+export async function claimWork(db: Pool, stage: Stage, at?: Date, requestedId?: string) {
   const prefix = { analysis: 'analysis', ranking: 'llm', embedding: 'embed', postmortem: '' }[stage];
   const status = prefix ? prefix + '_status' : 'status', error = prefix ? prefix + '_error' : 'error';
   const postmortem = stage === 'postmortem';
@@ -18,11 +18,11 @@ export async function claimWork(db: Pool, stage: Stage, at?: Date) {
     `UPDATE ${table} SET ${status} = 'running', ${error} = NULL, ${lease}_token = gen_random_uuid(),
        ${lease}_lease_until = coalesce($2::timestamptz, now()) + $1 * interval '1 millisecond'
      WHERE ${id} = (
-       SELECT ${id} FROM ${table} WHERE ${prerequisite} AND
+       SELECT ${id} FROM ${table} WHERE ${prerequisite} AND ($3::uuid IS NULL OR ${id}=$3) AND
          (${status} = 'pending' OR (${status} = 'running' AND
            (${lease}_lease_until IS NULL OR ${lease}_lease_until <= coalesce($2::timestamptz, now()))))
        ORDER BY ${postmortem ? 'created_at' : 'first_seen'}, ${id} LIMIT 1 FOR UPDATE SKIP LOCKED
-     ) RETURNING ${id} AS id, ${lease}_token AS worker_token`, [leaseMs, at],
+     ) RETURNING ${id} AS id, ${lease}_token AS worker_token`, [leaseMs, at, requestedId],
   );
   return result.rows[0] ?? null;
 }
