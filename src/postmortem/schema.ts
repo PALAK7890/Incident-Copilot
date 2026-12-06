@@ -15,12 +15,17 @@ export const contentSchema = proseSchema.extend({
 export type Content = z.infer<typeof contentSchema>;
 export type Prose = z.infer<typeof proseSchema>;
 
+// PostgreSQL JSONB cannot represent NUL or isolated UTF-16 surrogates.
+export function boundedText(text: string, max: number, clean = redactSecrets) {
+  return clean(text).slice(0,max).replace(/[\u0000\ud800-\udfff]/gu, '\ufffd');
+}
+
 export function cleanProse(value: Prose, clean = redactSecrets): Prose {
   return {
-    summary: clean(value.summary).slice(0,1500), impact: clean(value.impact).slice(0,1000),
-    rootCause: clean(value.rootCause).slice(0,1500),
-    contributingFactors: value.contributingFactors.map(s => clean(s).slice(0,300)),
-    actionItems: value.actionItems.map(item => ({...item, title: clean(item.title).slice(0,200),
-      owner: item.owner && clean(item.owner).slice(0,80)})),
+    summary: boundedText(value.summary,1500,clean), impact: boundedText(value.impact,1000,clean),
+    rootCause: boundedText(value.rootCause,1500,clean),
+    contributingFactors: value.contributingFactors.map(s => boundedText(s,300,clean)),
+    actionItems: value.actionItems.map(item => ({...item, title: boundedText(item.title,200,clean),
+      owner: item.owner && boundedText(item.owner,80,clean)})),
   };
 }

@@ -5,7 +5,9 @@ import type { Facts } from './facts.js';
 
 export async function loadFacts(db: PoolClient, id: string) {
   const {rows: [i]} = await db.query(
-    `SELECT i.*, p.name, pm.generated_by, pm.input_hash, pm.edited FROM incidents i
+    `SELECT i.project_id,i.message,i.fingerprint,i.event_count,i.first_seen,i.last_seen,i.resolved_at,
+       i.analyzed_at,i.resolution_note,i.fix_commit_sha,i.llm_summary,i.llm_root_cause,
+       p.name,pm.generated_by,pm.input_hash,pm.edited FROM incidents i
      JOIN projects p ON p.id=i.project_id JOIN postmortems pm ON pm.incident_id=i.id
      WHERE i.id=$1 AND i.status='resolved'`, [id]);
   if (!i) throw new Error('not_resolved');

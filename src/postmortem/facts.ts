@@ -1,5 +1,5 @@
 import { redactSecrets } from '../redact.js';
-import { cleanProse, type Content, type Prose } from './schema.js';
+import { boundedText, cleanProse, type Content, type Prose } from './schema.js';
 
 export interface Facts {
   incident: {title: string; project: string; eventCount: number; firstSeen: string; lastSeen: string;
@@ -17,7 +17,7 @@ export function duration({firstSeen, lastSeen}: Facts['incident']) {
 export function buildTimeline({incident: i, firstEvent, suspects, regressionOf}: Facts): Content['timeline'] {
   const entries: Content['timeline'] = [];
   const add = (at: string, kind: string, text: string) =>
-    entries.push({at: new Date(at).toISOString(), kind, text: redactSecrets(text).slice(0,400)});
+    entries.push({at: new Date(at).toISOString(), kind, text: boundedText(text,400)});
   add(i.firstSeen, 'first_seen', 'First error captured (' + firstEvent.errorType + '), release ' + (firstEvent.release || 'unknown'));
   if (regressionOf) add(i.firstSeen, 'regression', 'Recurrence of incident #' + regressionOf + ', previously resolved');
   if (Date.parse(i.lastSeen) > Date.parse(i.firstSeen)) add(i.lastSeen, 'last_seen', 'Most recent occurrence; ' + i.eventCount + ' events in total');

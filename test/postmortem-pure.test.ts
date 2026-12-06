@@ -83,6 +83,10 @@ test('P10 strips model owners and redacts every prose field', () => {
   assert.ok(r.ok); assert.equal(r.value.actionItems[0]?.owner,null);
   assert.ok(!JSON.stringify(r.value).includes(secret));
 });
+test('model and editor text remain representable in postgres jsonb after truncation', () => {
+  const r = parse({...prose,summary:'before\u0000after\ud800'});
+  assert.ok(r.ok); assert.equal(r.value.summary,'before\ufffdafter\ufffd');
+});
 test('P11 strict edit schema protects timeline and bounds all fields', () => {
   const content=templateDraft(facts);
   assert.ok(contentSchema.safeParse(content).success);
