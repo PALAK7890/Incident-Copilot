@@ -2,8 +2,8 @@ export interface SimilarIncident {
   incidentId: string; title: string; status: 'open' | 'resolved'; similarity: number; sameFingerprint: boolean;
   resolutionNote: string | null; fixCommitSha: string | null; resolvedAt: string | null; eventCount: number; lastSeen: string;
 }
-const recent = (a: SimilarIncident) => Date.parse(a.resolvedAt ?? a.lastSeen);
-const newest = (a: SimilarIncident, b: SimilarIncident) => recent(b) - recent(a) || b.incidentId.localeCompare(a.incidentId);
+const recent = (a: Recurrence) => Date.parse(a.resolvedAt ?? a.lastSeen);
+const newest = (a: Recurrence, b: Recurrence) => recent(b) - recent(a) || b.incidentId.localeCompare(a.incidentId);
 
 export function selectSimilar(rows: SimilarIncident[], {k, minSimilarity}: {k: number; minSimilarity: number}) {
   return rows.filter(r => r.sameFingerprint || r.similarity >= minSimilarity).sort((a,b) => {
@@ -12,7 +12,8 @@ export function selectSimilar(rows: SimilarIncident[], {k, minSimilarity}: {k: n
     return b.similarity - a.similarity || b.incidentId.localeCompare(a.incidentId);
   }).slice(0,k).map(r => ({...r, similarity: Number(r.similarity.toFixed(4))}));
 }
-export function regressionOf(rows: SimilarIncident[]) {
+type Recurrence = Pick<SimilarIncident, 'incidentId' | 'lastSeen' | 'resolvedAt' | 'sameFingerprint' | 'status'>;
+export function regressionOf(rows: Recurrence[]) {
   const resolved = rows.filter(r => r.sameFingerprint && r.status === 'resolved');
   return resolved.sort((a, b) => {
     // Pre-migration resolutions have no timestamp. Prefer a known resolution time.
