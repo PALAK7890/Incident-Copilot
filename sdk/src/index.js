@@ -1,7 +1,7 @@
-import { createDelivery } from './delivery.js';
+import { createDelivery, emptyStats } from './delivery.js';
 
 let session;
-let lastStats = { sent: 0, droppedDedupe: 0, droppedRateLimit: 0, droppedQueue: 0, failed: 0 };
+let lastStats = emptyStats();
 
 function limit(value, fallback, max = Number.MAX_SAFE_INTEGER) {
   return Number.isSafeInteger(value) && value >= 0 && value <= max ? value : fallback;

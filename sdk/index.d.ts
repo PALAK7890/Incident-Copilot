@@ -7,6 +7,7 @@ export interface InitOptions extends EventMetadata {
   apiKey: string;
   endpoint: string;
   timeoutMs?: number;
+  clock?: () => number;
   dedupeWindowMs?: number;
   maxEventsPerMinute?: number;
   maxQueue?: number;
@@ -23,6 +24,7 @@ export interface DeliveryStats {
   droppedDedupe: number;
   droppedRateLimit: number;
   droppedQueue: number;
+  droppedThrottled: number;
   failed: number;
 }
 

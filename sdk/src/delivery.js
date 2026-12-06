@@ -4,16 +4,26 @@ import { makeEvent } from './event.js';
 
 const minute = 60_000;
 
+export const emptyStats = () => ({
+  sent: 0, droppedDedupe: 0, droppedRateLimit: 0, droppedQueue: 0, droppedThrottled: 0, failed: 0,
+});
+
+function pauseMs(header) {
+  const seconds = Number(header);
+  return 1000 * (Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 300) : 60);
+}
+
 /** Each initialization owns its transport, counters, history, and outstanding requests. */
 export function createDelivery(config) {
-  const stats = { sent: 0, droppedDedupe: 0, droppedRateLimit: 0, droppedQueue: 0, failed: 0 };
+  const stats = emptyStats();
+  const clock = config.clock ?? (() => performance.now());
+  let pausedUntil = -Infinity;
   const recent = new Map();
   const starts = [];
   const pending = new Set();
   const waiters = new Set();
 
-  function admit(stack) {
-    const now = performance.now();
+  function admit(stack, now) {
     for (const [hash, at] of recent) {
       if (now - at < config.dedupeWindowMs) break;
       recent.delete(hash);
@@ -32,8 +42,10 @@ export function createDelivery(config) {
 
   async function capture(error, extra) {
     try {
+      const now = clock();
+      if (now < pausedUntil) { stats.droppedThrottled++; return; }
       const event = makeEvent(error, config, extra);
-      if (!admit(event.stackTrace)) return;
+      if (!admit(event.stackTrace, now)) return;
       const deadline = AbortSignal.timeout(config.timeoutMs);
       const controller = new AbortController();
       const cancel = () => controller.abort();
@@ -52,6 +64,10 @@ export function createDelivery(config) {
           redirect: 'error',
           signal: controller.signal,
         })).then(async response => {
+          if (response.status === 429 && !controller.signal.aborted) {
+            const retry = pauseMs(response.headers?.get('Retry-After'));
+            pausedUntil = Math.max(pausedUntil, clock() + retry);
+          }
           const ok = response.ok;
           await response.body?.cancel();
           return ok;
