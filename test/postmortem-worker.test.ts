@@ -5,6 +5,9 @@ import { claimNextForPostmortem, generatePostmortem, runPostmortemOnce } from '.
 import { buildTimeline } from '../src/postmortem/facts.js';
 import { loadFacts } from '../src/postmortem/load.js';
 import { contentSchema } from '../src/postmortem/schema.js';
+import { startWorker } from '../src/analysis/worker.js';
+import { analysisConfig } from '../src/analysis/config.js';
+import { localEmbedder } from '../src/memory/embeddingClient.js';
 import { LlmError } from '../src/llm/error.js';
 import { incidentFixture } from './support/incident-fixture.js';
 import { database, expectError, pmFixture, prose } from './support/postmortem-fixture.js';
@@ -44,6 +47,16 @@ test('P20 a worker without a model saves a usable template',database,async t => 
   const f=await pmFixture(t),id=await f.incident(); await f.pm(id,'POST');
   await runPostmortemOnce({...f.deps,llm:null});
   const d=await f.draft(id); assert.equal(d.generatedBy,'template'); assert.equal(d.error,null); assert.ok(contentSchema.safeParse(d.content).success);
+});
+test('the application worker processes resolved drafts with both external providers disabled',database,async t => {
+  const f=await pmFixture(t), id=await f.incident();
+  await f.pm(id,'POST');
+  t.mock.timers.enable({apis:['setInterval']});
+  const stop=startWorker({db:f.db,config:{...analysisConfig({}),pollMs:10},embedder:localEmbedder});
+  t.mock.timers.tick(10); await stop();
+  const result=await f.draft(id);
+  assert.equal(result.status,'draft'); assert.equal(result.generatedBy,'template');
+  assert.equal((await f.detail(f.key,id)).analysisStatus,'pending');
 });
 test('P21 two invalid replies fall back with a bounded retry instruction',database,async t => {
   const f=await pmFixture(t),id=await f.incident(); await f.pm(id,'POST');
@@ -85,6 +98,22 @@ test('P25 templates use no slots and project budgets reset at UTC midnight',data
   assert.equal((await next()).generatedBy,'llm'); assert.equal((await next()).error,'daily_limit'); assert.equal(calls,1);
   assert.equal((await next(await f.project())).generatedBy,'llm');
   date=new Date('2026-12-07T00:00:00Z'); assert.equal((await next()).generatedBy,'llm'); assert.equal(calls,3);
+});
+test('zero budget and repeat generations on the same incident respect model capacity',database,async t => {
+  const f=await pmFixture(t),id=await f.incident(); let calls=0;
+  const run=async(dailyLimit:number)=>{
+    await f.pm(id,'POST');
+    await runPostmortemOnce({...f.deps,config:{...f.deps.config,dailyLimit},llm:{complete:async()=>{
+      calls++;return JSON.stringify(prose);
+    }}});
+    return f.draft(id);
+  };
+  assert.equal((await run(0)).error,'daily_limit'); assert.equal(calls,0);
+  assert.equal((await run(2)).generatedBy,'llm');
+  await f.db.query('UPDATE incidents SET resolution_note=$2 WHERE id=$1',[id,'another fix']);
+  assert.equal((await run(2)).generatedBy,'llm');
+  await f.db.query('UPDATE incidents SET resolution_note=$2 WHERE id=$1',[id,'updated fix']);
+  assert.equal((await run(2)).error,'daily_limit'); assert.equal(calls,2);
 });
 test('P26 concurrent workers cannot spend the last project slot twice',database,async t => {
   const f=await pmFixture(t); const ids=[await f.incident(),await f.incident()]; for (const id of ids) await f.pm(id,'POST');
