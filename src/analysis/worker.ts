@@ -1,3 +1,5 @@
+import { runPostmortemOnce } from '../postmortem/generate.js';
+import { postmortemLimit } from '../postmortem/config.js';
 import { runEmbeddingOnce } from '../memory/worker.js';
 import type { Embedder } from '../memory/embeddingClient.js';
 import { whileClaimed } from '../worker-lease.js';
@@ -26,6 +28,8 @@ export function startWorker({ db, github, config = analysisConfig(), llm = null,
   Omit<AnalysisDeps, 'github'> & { github?: AnalysisDeps['github']; llm?: LlmClient | null; embedder: Embedder }) {
   if (config.pollMs === 0) return async () => {};
   const stages = new Map<string, () => Promise<unknown>>([
+    ['postmortem', () => runPostmortemOnce({db, llm, config: {dailyLimit: postmortemLimit(),
+      model: config.llm.model, maxChars: config.llm.maxPromptChars}})],
     ['embedding', () => runEmbeddingOnce({ db, embedder })],
   ]);
   if (github) {
