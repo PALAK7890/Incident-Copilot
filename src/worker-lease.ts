@@ -15,7 +15,7 @@ export async function claimWork(db: Pool, stage: Stage, at?: Date, requestedId?:
     embedding: 'true', postmortem: 'NOT edited',
   }[stage];
   const result = await db.query<{ id: string; worker_token: string }>(
-    `UPDATE ${table} SET ${status} = 'running', ${error} = NULL, ${lease}_token = gen_random_uuid(),
+    `UPDATE ${table} SET ${status} = 'running', ${error} = NULL, ${postmortem ? 'updated_at=now(),' : ''} ${lease}_token = gen_random_uuid(),
        ${lease}_lease_until = coalesce($2::timestamptz, now()) + $1 * interval '1 millisecond'
      WHERE ${id} = (
        SELECT ${id} FROM ${table} WHERE ${prerequisite} AND ($3::uuid IS NULL OR ${id}=$3) AND
