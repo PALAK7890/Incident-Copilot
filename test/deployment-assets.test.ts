@@ -24,3 +24,23 @@ test('D20 Netlify ships a SPA fallback and restricts script and style execution'
   assert.doesNotMatch(headers, /unsafe-eval|unsafe-inline/i);
   assert.match(read('web/public/_redirects'), /^\/\*\s+\/index\.html\s+200\s*$/);
 });
+
+test('L37 deployment examples describe each traffic control and configure proxy trust', () => {
+  const variables = {
+    TRUST_PROXY: 0, RATE_LIMIT_IP_PER_MIN: 1200, AUTH_FAIL_PER_MIN: 20,
+    API_PER_MIN_PER_PROJECT: 300, EVENTS_PER_MIN_PER_PROJECT: 600,
+    EVENTS_PER_DAY_PER_PROJECT: 50000, EVENTS_RETAINED_PER_INCIDENT: 50, RATE_LIMIT_MAX_KEYS: 10000,
+  };
+  const table = read('README.md').split('### Runtime settings')[1]!.split('### Running the production stack')[0]!;
+  const example = read('.env.example').split('\n');
+  for (const [name, value] of Object.entries(variables)) {
+    assert.ok(example.includes(name + '=' + value), name);
+    const row = table.split('\n').find(line => line.startsWith('| `' + name + '` |'));
+    assert.ok(row, name);
+    const [, , , defaultValue, purpose] = row.split('|');
+    assert.ok(defaultValue?.includes('`' + value + '`'), name);
+    assert.ok(purpose?.trim(), name);
+  }
+  assert.match(read('docker-compose.prod.yml'), /TRUST_PROXY: \$\{TRUST_PROXY:-0\}/);
+  assert.match(read('scripts/smoke-production.sh'), /^TRUST_PROXY=0$/m);
+});
