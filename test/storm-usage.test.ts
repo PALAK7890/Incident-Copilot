@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { database, limited, trafficFixture } from './support/traffic-fixture.js';
 
@@ -44,4 +45,14 @@ test('a failed ingestion rolls back its incident but keeps its daily reservation
   assert.equal((await f.db.query('SELECT id FROM incidents')).rowCount, 0);
   await limited(await f.post(), 'daily', 30);
   assert.deepEqual((await f.db.query('SELECT events FROM project_usage')).rows, [{events:1}]);
+});
+
+test('reapplying the usage migration preserves quotas and deleting a project removes its usage', database, async t => {
+  const f = await trafficFixture(t, {eventsPerDay:1});
+  const projectId = (await f.db.query('SELECT id FROM projects')).rows[0].id;
+  await f.db.query('INSERT INTO project_usage (project_id, day, events) VALUES ($1, CURRENT_DATE, 1)', [projectId]);
+  await f.db.query(await readFile('db/008_project_usage.sql', 'utf8'));
+  assert.deepEqual((await f.db.query('SELECT events FROM project_usage')).rows, [{events:1}]);
+  await f.db.query('DELETE FROM projects WHERE id=$1', [projectId]);
+  assert.equal((await f.db.query('SELECT project_id FROM project_usage')).rowCount, 0);
 });
