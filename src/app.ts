@@ -5,7 +5,7 @@ import { recordEvent } from './incidents.js';
 import { queueIncidentAnalysis } from './analysis/state.js';
 import { hashKey } from './keys.js';
 import { cors } from './cors.js';
-import { createRateLimiter } from './ratelimit/bucket.js';
+import { createTrafficLimits } from './ratelimit/traffic.js';
 import { normalizeIp, secondsUntilNextUtcMidnight } from './ratelimit/address.js';
 import { rateLimitConfig } from './ratelimit/config.js';
 import { rateLimited } from './ratelimit/http.js';
@@ -40,13 +40,12 @@ interface TrafficOptions {
   limits?: ReturnType<typeof rateLimitConfig>;
   clock?: () => number;
   corsOrigins?: string;
+  buckets?: ReturnType<typeof createTrafficLimits>;
 }
 
 export function createApp(pool: Pool, memory = memoryConfig(),
-  {limits = rateLimitConfig(), clock = Date.now, corsOrigins}: TrafficOptions = {}) {
-  const bucket = (limit: number) => createRateLimiter({limit, maxKeys: limits.maxKeys, clock});
-  const ipFlood = bucket(limits.ipPerMin), authFailures = bucket(limits.authFailPerMin);
-  const projectApi = bucket(limits.apiPerMin), projectEvents = bucket(limits.eventsPerMin);
+  {limits = rateLimitConfig(), clock = Date.now, corsOrigins, buckets = createTrafficLimits(limits, clock)}: TrafficOptions = {}) {
+  const {ipFlood, authFailures, projectApi, projectEvents} = buckets;
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', limits.trustProxy);

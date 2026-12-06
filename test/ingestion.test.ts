@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import test from 'node:test';
+import { unlimited } from './support/incident-fixture.js';
 import { createApp } from '../src/app.js';
 import { connect } from '../src/db.js';
 import { createKey, hashKey } from '../src/keys.js';
@@ -9,7 +10,7 @@ test('ingests concurrent events, isolates projects, and opens a new incident aft
   skip: !process.env.DATABASE_URL && 'Set DATABASE_URL and run the migration to test ingestion',
 }, async () => {
   const pool = connect();
-  const server = createApp(pool).listen(0, '127.0.0.1');
+  const server = createApp(pool, undefined, {limits: unlimited}).listen(0, '127.0.0.1');
   const keys = [createKey(), createKey()];
   const auth = (key = keys[0]) => ({
     authorization: `Bearer ${key}`,

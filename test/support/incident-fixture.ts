@@ -4,10 +4,15 @@ import { once } from 'node:events';
 import { readdir, readFile } from 'node:fs/promises';
 import type { TestContext } from 'node:test';
 import pg from 'pg';
+import { rateLimitConfig } from '../../src/ratelimit/config.js';
 import { createApp } from '../../src/app.js';
 import { createKey, hashKey } from '../../src/keys.js';
 
-export async function incidentFixture(t: TestContext, beforeMigration?: (name: string, db: pg.Pool) => Promise<void>) {
+export const unlimited = {...rateLimitConfig({}), ipPerMin: 0, authFailPerMin: 0,
+  apiPerMin: 0, eventsPerMin: 0, eventsPerDay: 0};
+
+export async function incidentFixture(t: TestContext, beforeMigration?: (name: string, db: pg.Pool) => Promise<void>,
+  traffic: Parameters<typeof createApp>[2] = {limits: unlimited}) {
   const schema = 'incident_' + randomUUID().replaceAll('-', '');
   const connectionString = process.env.DATABASE_URL;
   const admin = new pg.Pool({ connectionString });
@@ -29,7 +34,7 @@ export async function incidentFixture(t: TestContext, beforeMigration?: (name: s
     }
   }
 
-  const server = createApp(db).listen(0, '127.0.0.1');
+  const server = createApp(db, undefined, traffic).listen(0, '127.0.0.1');
   t.after(async () => { await new Promise<void>((resolve) => server.close(() => resolve())); });
   await once(server, 'listening');
   const address = server.address();
