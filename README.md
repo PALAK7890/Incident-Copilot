@@ -142,6 +142,20 @@ The response contains `eventId`, `incidentId`, and `eventCount`. Send the reques
 
 All routes except `/health` require the project bearer key. The feed accepts `status=open` or `status=resolved`, `limit` (1–100, default 50), and `offset` (default 0).
 
+## Rate limiting and abuse protection
+
+Each process keeps separate token buckets for client IP traffic, failed authentication, authenticated API requests and incoming events. A bucket starts full and refills continuously over one minute. A quota of 0 disables that limit where production validation permits it. Invalid numeric settings fall back to the defaults in the runtime settings table. Production requires a valid explicit proxy hop count.
+
+Use `TRUST_PROXY=0` on direct connections and `TRUST_PROXY=1` behind Render's proxy. Match the hop count to the actual ingress path and restrict direct access when trusting a proxy. Express determines the client address. IPv4-mapped addresses share their IPv4 bucket, and IPv6 addresses share a /64 bucket. A bad client on a shared NAT can exhaust the failed-authentication allowance for everyone on that public IP. The lockout uses a one-minute refill window: once a token refills, authentication can proceed. Locked requests skip the project-key lookup. Health checks and CORS preflights remain available.
+
+Per-minute budgets apply per process, so multiple instances multiply the effective allowance and restarting a process refills its buckets. Each limiter bounds its memory by evicting refilled buckets first and then the least recently used identity. Rejections use HTTP 429, a numeric `Retry-After` header, and JSON such as `{"error":"rate_limited","scope":"project","retryAfterSeconds":10}`. Allowed browser origins can read the header. The scope identifies the IP flood, auth lockout, project or daily limit.
+
+PostgreSQL enforces the daily cap across all instances. Each valid event reserves one slot atomically before ingestion, including a repeated event that will replace a sample. A subsequent ingestion failure still consumes that reservation. A daily rejection returns the seconds until the next UTC midnight.
+
+For each new incident, the first samples are inserted normally. After the retention threshold, each accepted event updates the newest sample with the current release, environment, message and stack. The earliest samples survive alongside the latest one. Incident counts and timestamps continue updating and a recurrence after resolution opens a new incident. Existing samples are preserved on upgrade or when the retention setting is lowered.
+
+The SDK pauses new sends on a 429 and counts captures during the pause in `droppedThrottled`. A missing or invalid retry interval defaults to 60 seconds and the maximum pause is 300 seconds. The dashboard keeps the last successful view and reports the scheduled retry. Its poller waits for the larger of its backoff and the server's hint, capped at two minutes.
+
 ## Incident memory
 
 Open an incident to see similar incidents from the same project. An exact fingerprint match appears first with **Seen before**. A resolved match identifies a recurrence even if the embedding service fails or the worker has yet to run. Other matches come from pgvector cosine search over the same embedding model. Coordinates from different models represent different features, so comparing them would give misleading scores.
@@ -274,7 +288,7 @@ app.use(expressErrorHandler());
 | `maxQueue` | 100 | Maximum simultaneous pending sends. New events over the limit are dropped. |
 | `fetch`, `process`, `exit` | Node globals | Injectable transport, process emitter, and fatal-exit callback. |
 
-Delivery is best effort. `captureException` always resolves, including on timeout or rejection by the API. Each accepted event gets one attempt. The SDK redacts recognized credentials before transport and caps fields at the API limits. `getStats()` returns counts of successful sends, failures, and drops due to deduplication, rate limiting, or queue capacity.
+Delivery is best effort. `captureException` always resolves, including on timeout or rejection by the API. Each accepted event gets one attempt. The SDK redacts recognized credentials before transport and caps fields at the API limits. `getStats()` returns counts of successful sends, failures, and drops due to deduplication, local rate limiting, server throttling, or queue capacity.
 
 An uncaught exception starts capture, waits up to two seconds for pending sends, and calls `exit(1)`. The unhandled-rejection listener reports the reason and makes no exit call. Node's default `throw` mode escalates a rejection when no rejection listener exists, so installing this listener affects that default. Applications using `--unhandled-rejections=strict` can also enter the fatal exception path.
 
