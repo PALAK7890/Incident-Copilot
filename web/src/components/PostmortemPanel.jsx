@@ -1,0 +1,91 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {DraftEditor} from './DraftEditor';
+
+const generationErrors = {
+  daily_limit:'Daily model limit reached.', invalid_response:'The model returned an invalid response.',
+  prompt_too_large:'The recorded facts exceeded the prompt limit.', unauthorized:'The model provider rejected the credential.',
+  rate_limited:'The model provider reached its rate limit.', timeout:'The model request timed out.',
+};
+
+export function PostmortemPanel({incident, client}) {
+  const id = incident.id;
+  const [initial] = useState(incident.postmortemStatus);
+  const [draft,setDraft] = useState(null), [local,setLocal] = useState(null);
+  const [status,setStatus] = useState(initial || null), [busy,setBusy] = useState(false);
+  const [error,setError] = useState(null), [dirty,setDirty] = useState(false);
+  const [confirm,setConfirm] = useState(''), [timedOut,setTimedOut] = useState(false);
+  const accept = useCallback(row => {
+    setDraft(row); setStatus(row.status); setError(null); setDirty(false);
+    if (row.status === 'draft') {
+      const {timeline,...prose} = row.content;
+      setLocal(prose);
+    }
+  },[]);
+  const polling = status === 'running' || status === 'pending';
+  useEffect(() => {
+    if (!initial || initial === 'pending' || initial === 'running') return;
+    let active = true;
+    client.getDraft(id).then(row => active && accept(row)).catch(e => active && setError(e));
+    return () => { active = false; };
+  },[id,client,accept,initial]);
+  useEffect(() => {
+    if (!polling || timedOut) return;
+    let active = true, timer;
+    async function poll() {
+      try {
+        const row = await client.getDraft(id);
+        if (!active) return;
+        accept(row);
+        if (row.status !== 'pending' && row.status !== 'running') return;
+      } catch (e) { if (active) setError(e); }
+      if (active) timer = setTimeout(poll,3000);
+    }
+    timer = setTimeout(poll,3000);
+    const deadline = setTimeout(() => { active=false; clearTimeout(timer); setTimedOut(true); },120000);
+    return () => { active=false; clearTimeout(timer); clearTimeout(deadline); };
+  },[polling,timedOut,id,client,accept]);
+
+  async function act(fn) {
+    setBusy(true); setError(null); setConfirm('');
+    try { await fn(); } catch (e) { setError(e); } finally { setBusy(false); }
+  }
+  const reload = () => act(async () => { accept(await client.getDraft(id)); setTimedOut(false); });
+  const generate = overwrite => act(async () => {
+    await client.generateDraft(id,overwrite); setTimedOut(false); setStatus('pending');
+  });
+  async function download() {
+    const url = URL.createObjectURL(await client.downloadDraft(id));
+    const link = document.createElement('a'); link.href=url; link.download='incident-' + id + '-postmortem.md';
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),0);
+  }
+  const issue = draft?.githubIssue;
+  return <section aria-label="Postmortem" className="postmortem"><h3>Postmortem</h3>
+    {(!status || status === 'failed') && <>{status === 'failed' && <p>Draft generation failed.</p>}
+      <button disabled={busy} onClick={() => generate(false)}>Generate draft</button></>}
+    {polling && <p role="status">{timedOut ? 'The draft is still working.' : 'Draft generation ' + status + '.'}
+      {timedOut && <button disabled={busy} onClick={reload}>Check again</button>}</p>}
+    {status === 'draft' && local && <>
+      {draft.generatedBy === 'template' && <p>This draft was built from recorded facts only. Fill in the analysis yourself or regenerate later.
+        {draft.error && ' ' + (generationErrors[draft.error] ?? draft.error.replaceAll('_',' '))}</p>}
+      <form onSubmit={e => { e.preventDefault(); act(async () => accept(await client.saveDraft(id,local,draft.version))); }}>
+        <DraftEditor value={local} disabled={busy} change={v => {setLocal(v); setDirty(true); setConfirm('');}} timeline={draft.content.timeline}/>
+        <button className="primary" disabled={busy || !dirty}>Save draft</button>
+      </form>
+      <div className="actions">
+        <button disabled={busy} onClick={() => draft.edited || dirty ? setConfirm('overwrite') : generate(false)}>Regenerate</button>
+        <button disabled={busy || dirty} onClick={() => act(download)}>Download Markdown</button>
+        <button disabled={busy || dirty || !!issue} onClick={() => setConfirm('issue')}>Create GitHub issue</button>
+      </div>
+      {dirty && <p>Save your edits before downloading or sharing.</p>}
+      {issue && <a href={issue.url} target="_blank" rel="noreferrer">View GitHub issue #{issue.number}</a>}
+      {confirm && <div>{confirm === 'issue' ? <><p>Create a follow-up issue in {incident.githubRepo || 'the project repository'}?
+        {' '}The issue will be visible to everyone who can see this repository.</p>
+        <button disabled={busy} onClick={() => act(async () => {
+          const githubIssue = await client.createIssue(id); setDraft(d => ({...d,githubIssue}));
+        })}>Confirm issue creation</button></> : <><p>Replace the edited draft with a newly generated draft?</p>
+        <button disabled={busy} onClick={() => generate(true)}>Replace edited draft</button></>}
+        <button disabled={busy} onClick={() => setConfirm('')}>Cancel</button></div>}
+    </>}
+    {error && <p role="alert">{error.message} <button disabled={busy} onClick={reload}>Reload draft</button></p>}
+  </section>;
+}
