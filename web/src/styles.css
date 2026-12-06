@@ -98,3 +98,9 @@ input::placeholder { color: var(--muted); }
 .resolution-fields { display: grid; gap: .6rem; margin: 1rem 0; }
 .resolution-fields label { display: grid; gap: .3rem; }
 .resolution-fields textarea { resize: vertical; }
+.postmortem { border-top: 1px solid var(--line); margin-block: 1rem; overflow-wrap: anywhere; }
+.draft-fields { display: grid; gap: .65rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.draft-fields label { display: grid; gap: .25rem; }
+.draft-fields textarea { min-height: 5rem; resize: vertical; }
+.draft-fields :is(input,textarea,select) { width: 100%; min-width: 0; }
+.postmortem .actions { flex-wrap: wrap; margin-block: .75rem; }
