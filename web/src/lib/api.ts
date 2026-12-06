@@ -13,7 +13,8 @@ const messages = {
   bad_response: 'The incident service returned an invalid response.',
 };
 export class ApiError extends Error {
-  constructor(readonly code: keyof typeof messages, readonly retryAfterSeconds?: number) { super(messages[code]); }
+  constructor(readonly code: keyof typeof messages, readonly retryAfterSeconds?: number,
+    readonly currentVersion?: number, readonly existingIssue?: {url: string; number: number}) { super(messages[code]); }
 }
 
 function retrySeconds(value: unknown) {
@@ -102,8 +103,11 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
       }
       if (path.includes('/postmortem')) {
         const payload = await res.json().catch(() => null);
-        if (record(payload) && string(payload.error) && Object.hasOwn(draftErrors, payload.error))
-          throw new ApiError(payload.error as keyof typeof draftErrors);
+        if (record(payload) && string(payload.error) && Object.hasOwn(draftErrors, payload.error)) {
+          const version = number(payload.currentVersion) && Number.isInteger(payload.currentVersion) ? payload.currentVersion : undefined;
+          const issue = string(payload.url) ? {url:payload.url,number:Number(payload.url.split('/').pop())} : undefined;
+          throw new ApiError(payload.error as keyof typeof draftErrors, undefined, version, validIssue(issue) ? issue : undefined);
+        }
       }
       const codes = {401: 'unauthorized', 404: 'not_found', 409: 'conflict'} as const;
       throw new ApiError(codes[res.status as keyof typeof codes] ?? (res.status >= 500 ? 'server' : 'bad_response'));

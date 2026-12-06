@@ -72,6 +72,14 @@ test('P40 download authenticates by header and saves a blob with the incident fi
   const [url,init]=transport.mock.calls[0]; expect(url).toBe(connection.endpoint+'/incidents/id/postmortem.md');
   expect(init.headers.Authorization).toBe('Bearer '+connection.apiKey); expect(url).not.toContain(connection.apiKey);
 });
+test('a follow-up created in another tab disables publishing and links the existing issue',async()=>{
+  const url='https://github.com/owner/payments/issues/7';
+  const real=createApiClient({...connection,fetch:async()=>Response.json({error:'already_created',url},{status:409})});
+  view({...client(),createIssue:real.createIssue});
+  await screen.findByLabelText('Summary'); click('Create GitHub issue'); click('Confirm issue creation');
+  expect((await screen.findByRole('link',{name:'View GitHub issue #7'})).getAttribute('href')).toBe(url);
+  expect(screen.getByRole('button',{name:'Create GitHub issue'}).disabled).toBe(true);
+});
 test('P41 publication requires inline confirmation, reports upstream errors and keeps the issue link',async()=>{
   const url='https://github.com/owner/payments/issues/4';
   const transport=vi.fn().mockResolvedValueOnce(Response.json({error:'github_forbidden'},{status:502}))

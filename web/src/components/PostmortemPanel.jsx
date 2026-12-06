@@ -47,7 +47,13 @@ export function PostmortemPanel({incident, client}) {
 
   async function act(fn) {
     setBusy(true); setError(null); setConfirm('');
-    try { await fn(); } catch (e) { setError(e); } finally { setBusy(false); }
+    try {
+      await fn();
+    } catch (e) {
+      if (e.code === 'already_created' && e.existingIssue)
+        setDraft(current => current && {...current, githubIssue:e.existingIssue});
+      setError(e);
+    } finally { setBusy(false); }
   }
   const reload = () => act(async () => { accept(await client.getDraft(id)); setTimedOut(false); });
   const generate = overwrite => act(async () => {
@@ -62,7 +68,7 @@ export function PostmortemPanel({incident, client}) {
   return <section aria-label="Postmortem" className="postmortem"><h3>Postmortem</h3>
     {(!status || status === 'failed') && <>{status === 'failed' && <p>Draft generation failed.</p>}
       <button disabled={busy} onClick={() => generate(false)}>Generate draft</button></>}
-    {polling && <p role="status">{timedOut ? 'The draft is still working.' : 'Draft generation ' + status + '.'}
+    {polling && <p role="status">{timedOut ? 'The worker is still working on this draft.' : 'Draft generation ' + status + '.'}
       {timedOut && <button disabled={busy} onClick={reload}>Check again</button>}</p>}
     {status === 'draft' && local && <>
       {draft.generatedBy === 'template' && <p>This draft was built from recorded facts only. Fill in the analysis yourself or regenerate later.
