@@ -38,3 +38,26 @@ test('L31 malformed retry hints use 60 seconds and large hints stop at 300', asy
     t.mock.timers.tick(1); await captureException('error'); assert.equal(calls(), 2);
   }
 });
+
+test('a shorter retry hint from an overlapping send cannot shorten an active pause', async t => {
+  t.mock.timers.enable({apis:['Date']});
+  t.after(close);
+  const replies = [];
+  init({apiKey:'sdk-test', endpoint:'https://example.test', process:new EventEmitter(), clock:Date.now,
+    dedupeWindowMs:0, fetch:() => new Promise(resolve => replies.push(resolve))});
+  const first = captureException('first'), second = captureException('second');
+  replies[0](new Response(null, {status:429, headers:{'Retry-After':'90'}}));
+  await first;
+  t.mock.timers.tick(5000);
+  replies[1](new Response(null, {status:429, headers:{'Retry-After':'1'}}));
+  await second;
+  t.mock.timers.tick(84000);
+  await captureException('still paused');
+  assert.equal(replies.length, 2);
+  assert.equal(getStats().droppedThrottled, 1);
+  t.mock.timers.tick(1000);
+  const resumed = captureException('resumed');
+  replies[2](new Response(null, {status:201}));
+  await resumed;
+  assert.equal(getStats().sent, 1);
+});
