@@ -1,7 +1,8 @@
 import React, {useState} from 'react';
+import {PostmortemPanel} from './PostmortemPanel';
 import {severity} from '../lib/incidents';
 
-export function DetailPanel({incident, label, onAction, onClose}) {
+export function DetailPanel({incident, label, onAction, onClose, client}) {
   const [pending, setPending] = useState(false), [error, setError] = useState('');
   const [note, setNote] = useState(''), [sha, setSha] = useState('');
   async function act(kind, ...args) {
@@ -52,6 +53,7 @@ export function DetailPanel({incident, label, onAction, onClose}) {
           {row.fixCommitSha && <code>{row.fixCommitSha}</code>}
         </li>)}</ul>
       </section>}
+      {incident.status === 'resolved' && client && <PostmortemPanel incident={incident} client={client}/>}
       <h3 className="suspect-title">Suspects <span>{suspects.length}</span></h3>
       {suspects.length === 0 && <p>No ranked commits yet.</p>}
       <ol className="suspects">{suspects.map(s => <li key={s.commitSha}>
