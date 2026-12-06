@@ -44,7 +44,7 @@ export function postmortemRoutes(db: Pool, issues?: IssueWriter) {
     const {rows: [row]} = await db.query('SELECT ' + fields + ' FROM postmortems WHERE ' + scope,[i.id,res.locals.projectId]);
     if (!row) return res.status(404).json({error:'no_postmortem'});
     if (req.path.endsWith('.md')) {
-      if (row.status !== 'draft' || !row.content) return res.status(409).json({error:'not_ready'});
+      if (row.status !== 'draft' || !row.content) return res.status(404).json({error:'no_postmortem'});
       return res.attachment('incident-' + i.id + '-postmortem.md').type('text/markdown').send(renderMarkdown(row.content,
         {incidentTitle:i.title,projectName:i.name,generatedBy:row.generatedBy,neutralize:false}));
     }

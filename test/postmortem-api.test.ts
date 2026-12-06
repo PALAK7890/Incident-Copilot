@@ -29,7 +29,9 @@ test('P30 overwriting an edited model draft needs confirmation and bypasses the 
 test('P31 export uses the saved markdown and an incident specific attachment name',database,async t => {
   const f=await pmFixture(t),id=await f.incident({title:'@alice'});
   const get=()=>f.pm(id,'GET',undefined,f.key,'.md');
-  await expectError(await get(),404,'no_postmortem'); const d=await f.ready(id),r=await get();
+  await expectError(await get(),404,'no_postmortem'); await f.pm(id,'POST');
+  await expectError(await get(),404,'no_postmortem'); await runPostmortemOnce(f.deps);
+  const d=await f.draft(id),r=await get();
   assert.match(r.headers.get('content-type')!,/^text\/markdown; charset=utf-8$/);
   assert.ok(r.headers.get('content-disposition')!.includes('incident-'+id+'-postmortem.md'));
   assert.equal(await r.text(),renderMarkdown(d.content,{incidentTitle:'@alice',projectName:'Incident test',generatedBy:'llm',neutralize:false}));
