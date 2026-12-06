@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { database, limited, trafficFixture } from './support/traffic-fixture.js';
+
+test('L20 daily admission checks UTC usage before writing the event', database, async t => {
+  const f = await trafficFixture(t, {eventsPerDay:3});
+  for (let i = 0; i < 3; i++) assert.equal((await f.post()).status, 201);
+  await limited(await f.post(), 'daily', 30);
+  const {rows} = await f.db.query('SELECT day::text, events FROM project_usage');
+  assert.deepEqual(rows, [{day:'2026-01-01', events:3}]);
+  assert.equal((await f.db.query('SELECT event_count FROM incidents')).rows[0].event_count, 3);
+});
+test('L21 concurrent daily reservations admit exactly the configured number', database, async t => {
+  const f = await trafficFixture(t, {eventsPerDay:3});
+  const responses = await Promise.all(Array.from({length:10}, () => f.post()));
+  assert.equal(responses.filter(r => r.status === 201).length, 3);
+  const rejected = responses.filter(r => r.status !== 201);
+  assert.equal(rejected.length, 7);
+  for (const r of rejected) await limited(r, 'daily', 30);
+  assert.deepEqual((await f.db.query('SELECT events FROM project_usage')).rows, [{events:3}]);
+  assert.deepEqual((await f.db.query('SELECT event_count FROM incidents')).rows, [{event_count:3}]);
+});
+test('L22 reservations reset at UTC midnight independently per project', database, async t => {
+  const f = await trafficFixture(t, {eventsPerDay:1});
+  await f.post(); await limited(await f.post(), 'daily', 30);
+  const other = await f.project();
+  assert.equal((await f.post(other)).status, 201);
+  f.advance(30000);
+  assert.equal((await f.post()).status, 201);
+  await limited(await f.post(), 'daily', 86400);
+  assert.equal((await f.post(other)).status, 201);
+  const {rows} = await f.db.query('SELECT day::text, sum(events)::int AS total FROM project_usage GROUP BY day ORDER BY day');
+  assert.deepEqual(rows, [{day:'2026-01-01',total:2},{day:'2026-01-02',total:2}]);
+});
