@@ -10,7 +10,20 @@ const messages = {
   bad_response: 'The incident service returned an invalid response.',
 };
 export class ApiError extends Error {
-  constructor(readonly code: keyof typeof messages) { super(messages[code]); }
+  constructor(readonly code: keyof typeof messages, readonly retryAfterSeconds?: number) { super(messages[code]); }
+}
+
+function retrySeconds(value: unknown) {
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined;
+}
+
+export function pollErrorMessage(error: unknown, delayMs: number) {
+  if (error instanceof ApiError && error.code === 'rate_limited') {
+    return 'Too many requests. Retrying in ' + Math.ceil(delayMs / 1000) + ' seconds.';
+  }
+  return error instanceof Error ? error.message : messages.network;
 }
 
 export function normalizeEndpoint(input: string) {
@@ -75,7 +88,15 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
         redirect: 'error', credentials: 'omit', cache: 'no-store'});
     } catch { throw new ApiError('network'); }
     if (!res.ok) {
-      const codes = {401: 'unauthorized', 404: 'not_found', 409: 'conflict', 429: 'rate_limited'} as const;
+      if (res.status === 429) {
+        let retry = retrySeconds(res.headers.get('Retry-After'));
+        if (retry === undefined) {
+          const payload: unknown = await res.json().catch(() => undefined);
+          if (record(payload)) retry = retrySeconds(payload.retryAfterSeconds);
+        }
+        throw new ApiError('rate_limited', retry);
+      }
+      const codes = {401: 'unauthorized', 404: 'not_found', 409: 'conflict'} as const;
       throw new ApiError(codes[res.status as keyof typeof codes] ?? (res.status >= 500 ? 'server' : 'bad_response'));
     }
     try { return await res.json(); } catch { throw new ApiError('bad_response'); }
