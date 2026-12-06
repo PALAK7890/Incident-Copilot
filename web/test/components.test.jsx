@@ -1,6 +1,7 @@
 import React from 'react';
 import {act,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
 import {beforeEach,test,expect,vi} from 'vitest';
+import {ApiError} from '../src/lib/api';
 import {App} from '../src/components/App';
 import {DetailPanel} from '../src/components/DetailPanel';
 import {createWorld} from '../src/scene/createWorld';
@@ -126,4 +127,19 @@ test('M44 validate optional fix details, refetch on success and show resolution 
   expect(client.getIncident).toHaveBeenCalledTimes(1);
   fireEvent.click(button('Resolve')); await waitFor(()=>expect(client.getIncident).toHaveBeenCalledTimes(2));
   expect(client.resolveIncident).toHaveBeenLastCalledWith('incident-a',{note:'Restore cache',fixCommitSha:'abcd123'});
+});
+
+test('L35 show the scheduled retry and keep the previous incident list visible', async () => {
+  vi.useFakeTimers();
+  const {client,unmount} = setup([incident('a',{message:'Payment unavailable'})]);
+  try {
+    list(); await act(async () => {});
+    expect(button(/Payment unavailable/)).toBeTruthy();
+    client.fetchAllIncidents.mockRejectedValueOnce(new ApiError('rate_limited', 70));
+    await act(() => vi.advanceTimersByTimeAsync(15000));
+    expect(screen.getByRole('alert').textContent).toContain('Too many requests. Retrying in 70 seconds.');
+    expect(button(/Payment unavailable/)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(70000));
+    expect(screen.queryByRole('alert')).toBeNull();
+  } finally { unmount(); vi.useRealTimers(); }
 });
