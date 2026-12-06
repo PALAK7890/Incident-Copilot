@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
 import test from 'node:test';
+import { createApp } from '../src/app.js';
+import { unlimited } from './support/incident-fixture.js';
 import { database, limited, trafficFixture } from './support/traffic-fixture.js';
 
 test('L20 daily admission checks UTC usage before writing the event', database, async t => {
@@ -55,4 +58,23 @@ test('reapplying the usage migration preserves quotas and deleting a project rem
   assert.deepEqual((await f.db.query('SELECT events FROM project_usage')).rows, [{events:1}]);
   await f.db.query('DELETE FROM projects WHERE id=$1', [projectId]);
   assert.equal((await f.db.query('SELECT project_id FROM project_usage')).rowCount, 0);
+});
+
+test('separate api instances have independent minute buckets and one shared daily quota', database, async t => {
+  const limits = {...unlimited, eventsPerMin:2, eventsPerDay:3};
+  const first = await trafficFixture(t, limits);
+  const second = createApp(first.db, undefined, {limits, clock:() => Date.parse('2026-01-01T23:59:30Z')})
+    .listen(0, '127.0.0.1');
+  t.after(() => new Promise<void>(resolve => second.close(() => resolve())));
+  await once(second, 'listening');
+  const address = second.address();
+  assert.ok(address && typeof address !== 'string');
+  const sendToSecond = () => fetch('http://127.0.0.1:' + address.port + '/events', {method:'POST',
+    headers:{Authorization:'Bearer ' + first.key,'Content-Type':'application/json'},
+    body:JSON.stringify({message:'checkout failed'})});
+  assert.equal((await first.post()).status, 201);
+  assert.equal((await first.post()).status, 201);
+  await limited(await first.post(), 'project');
+  assert.equal((await sendToSecond()).status, 201);
+  await limited(await sendToSecond(), 'daily', 30);
 });
