@@ -1,3 +1,4 @@
+import { issuesWarning, validDailyLimit } from '../postmortem/config.js';
 import { productionRateLimitErrors } from '../ratelimit/config.js';
 import { httpBase, httpModel } from '../memory/embeddingClient.js';
 import { keyMatchesProvider, parseProvider, providers } from './provider.js';
@@ -21,6 +22,8 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
   if (limit !== undefined && (!/^\d+$/.test(limit) || !Number.isSafeInteger(Number(limit))))
     errors.push('ANALYSIS_DAILY_LLM_LIMIT');
 
+  if (env.PM_DAILY_LIMIT !== undefined && !validDailyLimit(env.PM_DAILY_LIMIT)) errors.push('PM_DAILY_LIMIT');
+  if (!env.GITHUB_ISSUES_TOKEN?.trim()) warn(issuesWarning);
   errors.push(...productionRateLimitErrors(env));
   if (!env.GITHUB_TOKEN?.trim()) warn('GITHUB_TOKEN is unset. GitHub analysis will be skipped.');
   const embedding = env.EMBEDDING_PROVIDER ?? 'local';

@@ -50,7 +50,7 @@ test('Groq errors and empty replies use safe error codes', async () => {
 
 test('provider selection rejects unknown names and does not reuse another provider key', async () => {
   const env = { NODE_ENV: 'production', TRUST_PROXY: '0', DATABASE_URL: 'postgres://localhost/db', CORS_ORIGINS: 'https://example.org',
-    GITHUB_TOKEN: 'example', LLM_PROVIDER: 'groq', LLM_API_KEY: 'anthropic-example' };
+    GITHUB_ISSUES_TOKEN: 'example', GITHUB_TOKEN: 'example', LLM_PROVIDER: 'groq', LLM_API_KEY: 'anthropic-example' };
   const warnings: string[] = [];
   assert.ok(validateProductionConfig(env, s => warnings.push(s)).ok);
   assert.deepEqual(warnings, ['GROQ_API_KEY is unset. Model ranking will be skipped.']);
