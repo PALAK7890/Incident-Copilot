@@ -47,6 +47,8 @@ export interface SimilarIncident {
   lastSeen: string;
 }
 export interface IncidentDetail extends Incident {
+  postmortemStatus?: import('./postmortem').DraftStatus | null;
+  githubRepo?: string | null;
   suspects: Suspect[];
   embeddingStatus?: string;
   embeddingError?: string | null;

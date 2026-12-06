@@ -1,6 +1,9 @@
 import type { Incident, IncidentDetail, Suspect } from './types';
 
+import { draftErrors, validDraft, validIssue, type DraftProse } from './postmortem';
+
 const messages = {
+  ...draftErrors,
   unauthorized: 'The project key was rejected.',
   not_found: 'Incident not found.',
   conflict: 'Analysis is already running',
@@ -68,6 +71,7 @@ function isDetail(v: unknown): v is IncidentDetail {
     && [v.analysisStatus, v.analysisError, v.analyzedAt, v.llmStatus, v.llmSummary, v.llmRootCause,
       v.llmError, v.rankedAt, v.embeddingStatus, v.embeddingError, v.regressionOf,
       v.resolutionNote, v.fixCommitSha, v.resolvedAt].every(nullableText)
+    && [v.githubRepo, v.postmortemStatus].every(nullableText)
     && (v.similar === undefined || Array.isArray(v.similar) && v.similar.every(isSimilar))
     && (event == null || record(event) && string(event.id) && string(event.message)
       && string(event.stackTrace) && string(event.createdAt) && Array.isArray(event.frames));
@@ -80,7 +84,7 @@ type ListOptions = { status?: 'open' | 'resolved'; limit?: number; offset?: numb
 export function createApiClient(options: {endpoint: string; apiKey: string; fetch?: typeof fetch}) {
   const endpoint = normalizeEndpoint(options.endpoint);
   const transport = options.fetch ?? globalThis.fetch;
-  async function request(path: string, method = 'GET', body?: {note?: string; fixCommitSha?: string}): Promise<unknown> {
+  async function request(path: string, method = 'GET', body?: object, markdown = false): Promise<unknown> {
     let res: Response;
     try {
       res = await transport(endpoint + path, {method, headers: {Authorization: 'Bearer ' + options.apiKey,
@@ -96,9 +100,15 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
         }
         throw new ApiError('rate_limited', retry);
       }
+      if (path.includes('/postmortem')) {
+        const payload = await res.json().catch(() => null);
+        if (record(payload) && string(payload.error) && Object.hasOwn(draftErrors, payload.error))
+          throw new ApiError(payload.error as keyof typeof draftErrors);
+      }
       const codes = {401: 'unauthorized', 404: 'not_found', 409: 'conflict'} as const;
       throw new ApiError(codes[res.status as keyof typeof codes] ?? (res.status >= 500 ? 'server' : 'bad_response'));
     }
+    if (markdown) return res.blob();
     try { return await res.json(); } catch { throw new ApiError('bad_response'); }
   }
   async function listIncidents(params: ListOptions = {}) {
@@ -123,6 +133,21 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
         if (page.length < size) break;
       }
       return incidents;
+    },
+    async getDraft(id: string) { return checked(await request(path(id) + '/postmortem'), validDraft); },
+    async generateDraft(id: string, overwrite = false) {
+      const data = await request(path(id) + '/postmortem','POST',overwrite ? {overwrite:true} : {});
+      if (!record(data) || data.status !== 'pending') throw new ApiError('bad_response');
+      return data.status;
+    },
+    async saveDraft(id: string, content: DraftProse, expectedVersion: number) {
+      return checked(await request(path(id) + '/postmortem','PUT',{content,expectedVersion}), validDraft);
+    },
+    async downloadDraft(id: string) {
+      return await request(path(id) + '/postmortem.md','GET',undefined,true) as Blob;
+    },
+    async createIssue(id: string) {
+      return checked(await request(path(id) + '/postmortem/issues','POST',{confirm:true}),validIssue);
     },
     async getIncident(id: string) { return checked(await request(path(id)), isDetail); },
     async resolveIncident(id: string, body?: {note?: string; fixCommitSha?: string}) { return checked(await request(path(id) + '/resolve', 'POST', body), isIncident); },
