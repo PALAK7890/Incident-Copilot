@@ -126,3 +126,14 @@ test('P41 publication requires inline confirmation, reports upstream errors and 
     expect(JSON.parse(init.body)).toEqual({confirm:true});
   }
 });
+
+test('U11 U12 the version conflict appears in a neutral banner and the editor has its own scroll viewport',async()=>{
+  const api=client();view(api);
+  const summary=await screen.findByLabelText('Summary');
+  expect(summary.closest('.editor-scroll.astryx-scrollable-area')).toBeTruthy();
+  api.saveDraft.mockRejectedValueOnce(new ApiError('version_conflict'));
+  fireEvent.change(summary,{target:{value:'Keep my edit'}});click('Save draft');
+  const alert=await screen.findByRole('alert');
+  expect(alert.closest('.notice.astryx-banner-frame')).toBeTruthy();
+  expect(alert.textContent).toContain('Draft version conflict');
+});

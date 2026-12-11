@@ -2,7 +2,8 @@ import React from 'react';
 import {act,render} from '@testing-library/react';
 import {test,vi,expect} from 'vitest';
 import {WorldView} from '../src/components/WorldView';
-import {statuses} from '../src/lib/incidents';
+import {priorities} from '../src/lib/priority';
+import {tokens,priorityColors} from '../src/styles/tokens';
 import {incident,detail,suspect} from './fixtures';
 
 function harness(reduced){
@@ -16,7 +17,7 @@ function harness(reduced){
   vi.stubGlobal('cancelAnimationFrame',vi.fn());
   const renderer={domElement:document.createElement('canvas'),setPixelRatio:vi.fn(),setSize:vi.fn(),
     render:vi.fn(),dispose:vi.fn()};
-  const factory=()=>renderer, active=new Set(statuses), onSelect=vi.fn(), onUnavailable=vi.fn();
+  const factory=()=>renderer, active=new Set(priorities), onSelect=vi.fn(), onUnavailable=vi.fn();
   const row=incident('a',{eventCount:250});
   const model={islands:[{id:'p',label:'Payments',incidents:[row]}],selection:{projectId:'p',id:'a'},
     detail:detail(row,{suspects:[suspect()]})};
@@ -26,7 +27,7 @@ function harness(reduced){
   return {renderer,view,model,tick,update:m=>view.rerender(element(m))};
 }
 
-test('W37 repeated polls reuse meshes and unmount releases all scene resources and the frame',()=>{
+test('U19 W37 repeated polls reuse meshes and unmount releases all scene resources and the frame',()=>{
   const {renderer,view,model,tick,update}=harness(false);
   const [scene]=tick(5);
   const objects=()=>{const items=[];scene.traverse(obj=>items.push(obj));return items;};
@@ -45,15 +46,38 @@ test('W37 repeated polls reuse meshes and unmount releases all scene resources a
   expect(canvas.isConnected).toBe(false);
 });
 
-test('W38 reduced motion suppresses camera rotation, open rings and emissive pulses',()=>{
+test('U15 W38 reduced motion skips landing and pulses, and the camera never auto-rotates',()=>{
   for(const reduced of [true,false]){
-    const {view,tick}=harness(reduced);
-    const [scene,cam]=tick(10), position=cam.position.clone(), rings=[];
+    const {view,tick,model,update}=harness(reduced);
+    update({...model,selection:null,detail:null});
+    const [scene,cam]=tick(10), position=cam.position.clone();
     let body;
-    scene.traverse(o=>{if(o.geometry?.type==='RingGeometry')rings.push(o);if(o.userData.selection)body=o;});
-    const intensity=body.material.emissiveIntensity;
-    tick(110); expect(position.equals(cam.position)).toBe(reduced);
-    expect(rings.length).toBe(reduced?0:1); expect(body.material.emissiveIntensity===intensity).toBe(reduced);
+    scene.traverse(o=>{if(o.userData.selection)body=o;});
+    expect(body.material.color.getHexString()).toBe(priorityColors.urgent.slice(1).toLowerCase());
+    expect(scene.background.getHexString()).toBe(tokens.butter.slice(1).toLowerCase());
+    expect(!!scene.getObjectByName('Urgent pulse')).toBe(!reduced);
+    expect(body.parent.parent.position.y > 0).toBe(!reduced);
+    tick(800);
+    expect(body.parent.parent.position.y).toBe(0);
+    expect(position.equals(cam.position)).toBe(true);
     expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)'); view.unmount();
   }
+});
+
+test('U19 polling changes the roof and color without replacing the tower body',()=>{
+  const {view,tick,model,update}=harness(false);
+  const [scene]=tick(10);
+  let body;
+  scene.traverse(obj=>{if(obj.userData.selection)body=obj;});
+  const cases=[['mid',20,'open','BoxGeometry'],['easy',19,'investigating','SphereGeometry'],
+    ['resolved',5000,'resolved','BoxGeometry'],['urgent',200,'investigating','ConeGeometry']];
+  for (const [level,eventCount,status,geometry] of cases) {
+    const island=model.islands[0];
+    update({...model,islands:[{...island,incidents:[{...island.incidents[0],eventCount,status}]}]});
+    expect(body.parent.children.some(c=>c!==body && c.geometry?.type===geometry)).toBe(true);
+    expect(body.material.color.getHexString()).toBe(priorityColors[level].slice(1).toLowerCase());
+    expect(body.children[0].material.isLineDashedMaterial === true).toBe(level==='resolved');
+    expect(body.position.y).toBeGreaterThan(0);
+  }
+  view.unmount();
 });

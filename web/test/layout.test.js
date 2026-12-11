@@ -1,11 +1,18 @@
 import {expect, test} from 'vitest';
 import {towerHeight, towerSlot, platformRadius, islandCenters} from '../src/lib/layout';
-import {mergeIncidents, selectTowers, severity} from '../src/lib/incidents';
+import {mergeIncidents, selectTowers} from '../src/lib/incidents';
+import {priority} from '../src/lib/priority';
 import {incident} from './fixtures';
 
-test('W7 only high-volume open incidents become critical', () => {
-  expect([['open',199], ['open',200], ['investigating',500], ['resolved',999]].map(([status,eventCount]) =>
-    severity(incident('i',{status,eventCount})))).toEqual(['open','critical','investigating','resolved']);
+test('U1 W7 volume boundaries determine priority and resolved incidents have none', () => {
+  expect([19,20,199,200].map(eventCount => priority(incident('i',{eventCount}))))
+    .toEqual(['easy','mid','mid','urgent']);
+  expect(priority(incident('i',{status:'resolved',eventCount:5000}))).toBeNull();
+});
+test('U2 open and investigating incidents use the same thresholds', () => {
+  for (const eventCount of [0,20,200,5000]) {
+    expect(priority({status:'open',eventCount})).toEqual(priority({status:'investigating',eventCount}));
+  }
 });
 test('W8 tower heights grow logarithmically', () => {
   [0,1,3,7].forEach((n,i) => expect(towerHeight(n)).toBeCloseTo([.8,1.35,1.9,2.45][i], 9));
