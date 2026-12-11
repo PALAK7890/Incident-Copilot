@@ -52,7 +52,7 @@ export function orbit(canvas: HTMLElement, camera: T.PerspectiveCamera, reducedM
   canvas.addEventListener('wheel', wheel, {passive: false});
   return {
     focus(point: T.Vector3) { destination.copy(point); },
-    fit(extent: number) { if (!interacted) radius = T.MathUtils.clamp(extent * 2.8, 18, 90); },
+    fit(extent: number) { if (!interacted) radius = T.MathUtils.clamp(extent * 3.5 / Math.min(1, camera.aspect), 18, 110); },
     tick(dt: number) {
       target.lerp(destination, reducedMotion ? 1 : 1 - Math.exp(-6 * dt));
       camera.position.setFromSphericalCoords(radius, phi, theta).add(target);

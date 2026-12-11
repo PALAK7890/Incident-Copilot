@@ -45,7 +45,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
     setProjects(prev => ({...prev, [id]: {rows: mergeIncidents(prev[id]?.rows ?? [], rows).incidents, loaded: true}}));
   }, []);
   const onError = useCallback((id, error) => {
-    setProjects(prev => ({...prev, [id]: {...prev[id], error}}));
+    setProjects(prev => ({...prev, [id]: {...prev[id], error, failedAt: Date.now()}}));
   }, []);
   useEffect(() => {
     const client = selected && clients.get(selected.projectId);
@@ -53,7 +53,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
     let live = true, sequence = 0;
     function showError(message) {
       setDetailState(prev => ({
-        selection: selected, data: prev?.selection === selected ? prev.data : null, error: message,
+        selection: selected, data: prev?.selection === selected ? prev.data : null, error: message, failedAt: Date.now(),
       }));
     }
     async function refresh(polling = false) {
@@ -112,7 +112,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
           <div className="map-head"><h2>{view === 'world' ? 'Project islands' : 'Incident list'}</h2>
             <span className="poll-label">Polls every 15s</span></div>
           {unavailable && <Notice title="World view unavailable" message="WebGL is unavailable. Use the incident list to explore your projects."/>}
-          {islands.filter(p => projects[p.id]?.error).map(p => <Notice key={p.id} kind="connection" role="alert"
+          {islands.filter(p => projects[p.id]?.error).map(p => <Notice key={p.id + projects[p.id].failedAt} kind="connection" role="alert"
             title={p.label} message={projects[p.id].error}/>)}
           <div className={'stage ' + view}>
             <WorldView hidden={view !== 'world'} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
@@ -131,7 +131,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
             await makeClient(input).listIncidents({limit: 1});
             setConnections(addConnection(input)); setSettings(false);
           }}/> : selected && <div className={'detail-wrap' + (compact ? ' bottom-sheet' : '')}>
-            {detailState?.selection === selected && detailState.error && <Notice kind="connection" role="alert" title="Incident unavailable" message={detailState.error}/>}
+            {detailState?.selection === selected && detailState.error && <Notice key={detailState.failedAt} kind="connection" role="alert" title="Incident unavailable" message={detailState.error}/>}
             {detail ? <DetailPanel key={selected.projectId + selected.id} incident={detail} client={clients.get(selected.projectId)}
               label={connections.find(c => c.id === selected.projectId)?.label} onClose={closeDetail} onAction={async (kind, ...args) => {
                 await clients.get(selected.projectId)[kind](selected.id, ...args);

@@ -31,7 +31,10 @@ export function DetailPanel({incident, label, onAction, onClose, client}) {
       <h3 className="error-title">{incident.message}</h3>
       <div className="event-count"><strong>{incident.eventCount.toLocaleString()}</strong> events</div>
       <dl className="metadata"><div><dt>Project</dt><dd>{label}</dd></div>
-        <div><dt>Status</dt><dd>{incident.status}</dd></div>
+        <div><dt>Status</dt><dd className="incident-status"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"
+          fill="none" stroke="currentColor" strokeWidth="1.5">{incident.status === 'resolved' ? <path d="m2 8 4 4 8-9"/> :
+          incident.status === 'investigating' ? <><circle cx="6" cy="6" r="4"/><path d="m9 9 5 5"/></> : <circle cx="8" cy="8" r="6"/>}</svg>
+          {incident.status}</dd></div>
         <div><dt>First seen</dt><dd>{new Date(incident.firstSeen).toLocaleString()}</dd></div>
         {incident.analysisStatus && <div><dt>Analysis</dt><dd>{incident.analysisStatus}</dd></div>}
         {incident.llmStatus && <div><dt>LLM</dt><dd>{incident.llmStatus}</dd></div>}</dl>

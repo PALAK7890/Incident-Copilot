@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {Priority} from './Priority';
 import {createWorld} from '../scene/createWorld';
 
 export function WorldView({model, active, onSelect, onUnavailable, createRenderer, hidden}) {
@@ -25,5 +26,5 @@ export function WorldView({model, active, onSelect, onUnavailable, createRendere
   useEffect(() => { if (!hidden) world.current?.resize(); }, [hidden]);
   return <div className="world-view" hidden={hidden} aria-hidden="true"><div className="renderer" ref={host}/>
     {hover && <div className="tooltip" style={{left: Math.max(0, Math.min(hover.x + 10, host.current.clientWidth - 210)),
-      top: Math.max(0, hover.y - 64)}}><strong>{hover.title}</strong><span>{hover.count} events</span></div>}</div>;
+      top: Math.max(0, hover.y - 64)}}><strong>{hover.title}</strong><Priority level={hover.priority}/><span>{hover.count} events</span></div>}</div>;
 }

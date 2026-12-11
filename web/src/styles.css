@@ -93,6 +93,7 @@ h1 { font-size: clamp(2.5rem,4.4vw,5.4rem); letter-spacing: -.045em; }
 .event-count strong { font: 400 3.3rem/1 var(--display); }
 .metadata div, .project-list li, .suspects li > div { display: flex; justify-content: space-between; gap: .75rem; }
 .metadata div { padding: .35rem 0; border-top: var(--rule); }
+.incident-status { display: inline-flex; align-items: center; gap: .35rem; }
 .metadata dd { text-align: end; }
 .resolution-fields, .connect form, .draft-fields, .draft-fields > div { display: grid; gap: .7rem; }
 .resolution-fields { margin: 1rem 0 .6rem; }

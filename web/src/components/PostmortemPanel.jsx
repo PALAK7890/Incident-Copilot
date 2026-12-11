@@ -42,7 +42,7 @@ export function PostmortemPanel({incident, client}) {
       if (active) accept(row);
     }, {
       intervalMs: 3000,
-      onError: (failure, delay) => setError(new Error(pollErrorMessage(failure, delay))),
+      onError: (failure, delay) => setError(Object.assign(new Error(pollErrorMessage(failure, delay)), {failedAt: Date.now()})),
     });
     function stop() { active = false; poller.stop(); }
     const deadline = setTimeout(() => { stop(); setTimedOut(true); setError(null); },120000);
@@ -87,8 +87,8 @@ export function PostmortemPanel({incident, client}) {
         <button disabled={busy || dirty} onClick={() => act(download)}>Download Markdown</button>
         <button disabled={busy || dirty || !!issue || !repository} onClick={() => setConfirm('issue')}>Create GitHub issue</button>
       </div>
-      {!repository && !issue && <p>Connect a GitHub repository to this project to create a follow-up issue.</p>}
-      {dirty && <p>Save your edits before downloading or sharing.</p>}
+      {!repository && !issue && <Notice kind="connection" title="Repository required" message="Connect a GitHub repository to this project to create a follow-up issue."/>}
+      {dirty && <Notice kind="document" title="Unsaved draft" message="Save your edits before downloading or sharing."/>}
       {issue && <a href={issue.url} target="_blank" rel="noreferrer">View GitHub issue #{issue.number}</a>}
       {confirm && (confirm !== 'issue' || repository) && <div>{confirm === 'issue' ? <><p>Create a follow-up issue in {repository}?
         {' '}The issue will be visible to everyone who can see this repository.</p>
@@ -98,7 +98,7 @@ export function PostmortemPanel({incident, client}) {
         <button disabled={busy} onClick={() => generate(true)}>Replace edited draft</button></>}
         <button disabled={busy} onClick={() => setConfirm('')}>Cancel</button></div>}
     </>}
-    {error && <Notice role="alert" kind="conflict" title={error.code === 'version_conflict' ? 'Draft version conflict' : 'Draft unavailable'}
+    {error && <Notice key={error.failedAt} role="alert" kind="conflict" title={error.code === 'version_conflict' ? 'Draft version conflict' : 'Draft unavailable'}
       message={error.message} action={<button disabled={busy} onClick={reload}>Reload draft</button>}/>}
   </section>;
 }

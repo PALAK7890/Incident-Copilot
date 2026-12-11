@@ -8,7 +8,7 @@ import {tokens, priorityColors} from '../styles/tokens';
 import { orbit } from './orbit';
 
 type Renderer = Pick<T.WebGLRenderer, 'domElement' | 'setPixelRatio' | 'setSize' | 'render' | 'dispose'> & Partial<Pick<T.WebGLRenderer, 'shadowMap'>>;
-export type Hover = { title: string; count: number; x: number; y: number } | null;
+export type Hover = { title: string; count: number; priority: PriorityFilter; x: number; y: number } | null;
 type Options = {reducedMotion: boolean; createRenderer?: () => Renderer; onHover?: (hit: Hover) => void};
 
 function newTower() {
@@ -33,6 +33,7 @@ export function createWorld(container: HTMLElement, options: Options) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const scene = new T.Scene();
   scene.background = new T.Color(tokens.butter);
+  scene.fog = new T.FogExp2(tokens.butter, .013);
   const ground = new T.Mesh(new T.PlaneGeometry(80, 80), new T.MeshBasicMaterial({color: tokens.oat}));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -.62;
@@ -45,6 +46,8 @@ export function createWorld(container: HTMLElement, options: Options) {
   light.position.set(-8, 20, 7);
   light.castShadow = true;
   light.shadow.mapSize.set(1024, 1024);
+  light.shadow.intensity = .55;
+  light.shadow.radius = 2;
   light.shadow.bias = -.001;
   if (renderer.shadowMap) {
     renderer.shadowMap.enabled = true;
@@ -58,6 +61,7 @@ export function createWorld(container: HTMLElement, options: Options) {
   let model: WorldModel = {islands: [], detail: null, selection: null};
   let selected: Selection | null = null, callback: (selection: Selection) => void = () => {};
   let satellites: T.Group | null = null, signature = '';
+  let worldExtent = 0;
   let frame = 0, previousTime = 0, disposed = false;
   let landingStart: number | null = null;
   let landingIds: string[] = [];
@@ -81,7 +85,7 @@ export function createWorld(container: HTMLElement, options: Options) {
     const s = point && hit(point.x, point.y);
     const item = s && islands.get(s.projectId)?.towers.get(s.id)?.incident;
     const rect = container.getBoundingClientRect();
-    options.onHover?.(item && point ? {title: item.message, count: item.eventCount,
+    options.onHover?.(item && point ? {title: item.message, count: item.eventCount, priority: priorityFilter(item),
       x: point.x - rect.left, y: point.y - rect.top} : null);
   });
 
@@ -127,6 +131,9 @@ export function createWorld(container: HTMLElement, options: Options) {
       tower.group.getWorldPosition(center);
       const height = towerHeight(tower.incident!.eventCount);
       center.y += height / 2;
+      // Keep the selected building near the center without cropping its neighbors.
+      center.x *= .48;
+      center.z *= .48;
       controls.focus(center);
       if (satellites) satellites.position.y = height;
     } else controls.focus(center.set(0, 0, 0));
@@ -223,13 +230,14 @@ export function createWorld(container: HTMLElement, options: Options) {
     const reach = Math.max(10, extent + 5);
     Object.assign(light.shadow.camera, {left: -reach, right: reach, top: reach, bottom: -reach, far: reach * 2 + 50});
     light.shadow.camera.updateProjectionMatrix();
+    worldExtent = extent;
     controls.fit(extent);
     selected = model.selection;
     setFilter(filter);
   }
   function resize() {
     const width = Math.max(1, container.clientWidth), height = Math.max(1, container.clientHeight);
-    camera.aspect = width / height; camera.updateProjectionMatrix(); renderer.setSize(width, height, false);
+    camera.aspect = width / height; camera.updateProjectionMatrix(); controls.fit(worldExtent); renderer.setSize(width, height, false);
   }
   function render(time: number) {
     if (disposed || document.hidden) return;
