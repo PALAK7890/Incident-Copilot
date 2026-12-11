@@ -1,3 +1,5 @@
+import { retentionDays } from '../config/operations.js';
+import { retentionTask } from '../retention/schedule.js';
 import { runPostmortemOnce } from '../postmortem/generate.js';
 import { postmortemLimit } from '../postmortem/config.js';
 import { runEmbeddingOnce } from '../memory/worker.js';
@@ -24,10 +26,11 @@ export async function runAnalysisOnce(deps: AnalysisDeps) {
   return incident.id;
 }
 
-export function startWorker({ db, github, config = analysisConfig(), llm = null, embedder }:
-  Omit<AnalysisDeps, 'github'> & { github?: AnalysisDeps['github']; llm?: LlmClient | null; embedder: Embedder }) {
+export function startWorker({ db, github, config = analysisConfig(), llm = null, embedder, clock }:
+  Omit<AnalysisDeps, 'github'> & { github?: AnalysisDeps['github']; llm?: LlmClient | null; embedder: Embedder; clock?: () => Date }) {
   if (config.pollMs === 0) return async () => {};
   const stages = new Map<string, () => Promise<unknown>>([
+    ['retention', retentionTask({db, days: retentionDays(), clock})],
     ['postmortem', () => runPostmortemOnce({db, llm, config: {dailyLimit: postmortemLimit(),
       model: config.llm.model, maxChars: config.llm.maxPromptChars}})],
     ['embedding', () => runEmbeddingOnce({ db, embedder })],
