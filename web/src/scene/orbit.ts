@@ -54,7 +54,6 @@ export function orbit(canvas: HTMLElement, camera: T.PerspectiveCamera, reducedM
     focus(point: T.Vector3) { destination.copy(point); },
     fit(extent: number) { if (!interacted) radius = T.MathUtils.clamp(extent * 2.8, 18, 90); },
     tick(dt: number) {
-      if (!interacted && !reducedMotion) theta += dt * 0.035;
       target.lerp(destination, reducedMotion ? 1 : 1 - Math.exp(-6 * dt));
       camera.position.setFromSphericalCoords(radius, phi, theta).add(target);
       camera.lookAt(target);
