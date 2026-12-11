@@ -10,6 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgres://incident:local-development@127.0.0.1:5432/incident_copilot
+      LOG_LEVEL: silent
       ANALYSIS_POLL_MS: "0"
       LLM_API_KEY: ""
     services:
@@ -28,6 +29,8 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -48,6 +51,19 @@ jobs:
             eval/memory-report.md
             eval/memory-report.json
           if-no-files-found: warn
+
+  docs:
+    name: docs:check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run docs:check
 
   web:
     runs-on: ubuntu-latest

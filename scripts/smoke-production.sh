@@ -15,6 +15,7 @@ TRUST_PROXY=0
 RATE_LIMIT_IP_PER_MIN=1
 EVENTS_PER_MIN_PER_PROJECT=1
 PORT=$port
+LOG_LEVEL=silent
 GITHUB_TOKEN=
 LLM_API_KEY=
 EOF
@@ -56,4 +57,18 @@ test "$(curl -sS -D "$scratch/limited-headers" -o "$scratch/limited-body" -w '%{
 tr -d '\r' < "$scratch/limited-headers" | grep -Eiq '^retry-after: [1-9][0-9]*$'
 grep -Fq '"scope":"ip"' "$scratch/limited-body"
 test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/health")" = 200
-echo 'D18, D19 and L38 passed'
+# Use the container's loopback interface so this authenticated probe has its own IP budget.
+"${compose[@]}" exec -T backend node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+const output = execFileSync(process.execPath, ['dist/scripts/seed-demo.js', '--project-name', 'Smoke demo', '--allow-production'], {encoding:'utf8'});
+const { apiKey } = JSON.parse(output.trimStart().split('\n')[0]);
+const response = await fetch('http://127.0.0.1:' + process.env.PORT + '/incidents', {
+  headers: {Authorization:'Bearer ' + apiKey}
+});
+assert.equal(response.status, 200);
+const {incidents} = await response.json();
+assert.equal(incidents.length, 14);
+assert.ok(incidents.every(i => i.message.startsWith('[demo] ')));
+JS
+echo 'D18, D19, L38 and H31 passed'
