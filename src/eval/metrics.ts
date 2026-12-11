@@ -7,6 +7,10 @@ export function rankOfCulprit(ranking: string[], culprit: string) {
   return index < 0 ? null : index + 1;
 }
 
+export function shortlistRecall(ranks: (number | null)[]) {
+  return round(ranks.filter(rank => rank !== null).length / (ranks.length || 1));
+}
+
 export function computeMetrics(ranks: (number | null)[]) {
   const n = ranks.length;
   const hits = ranks.filter((rank): rank is number => rank !== null);

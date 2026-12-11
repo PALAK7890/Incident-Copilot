@@ -48,6 +48,8 @@ jobs:
           path: |
             eval/report.md
             eval/report.json
+            eval/report-heldout.md
+            eval/report-heldout.json
             eval/memory-report.md
             eval/memory-report.json
           if-no-files-found: warn
