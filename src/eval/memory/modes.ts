@@ -6,7 +6,7 @@ import { configuredEmbedder, httpModel, localEmbedder, type Embedder } from '../
 import { dimensions, embeddingKey } from '../../memory/vector.js';
 
 export const modes = ['local','replay','record','live'] as const;
-const recording = z.strictObject({ key: z.string(), model: z.string(), embedding: z.array(z.number()).length(dimensions) });
+export const recording = z.strictObject({ key: z.string(), model: z.string(), embedding: z.array(z.number()).length(dimensions) });
 export function evalEmbedder(mode: typeof modes[number], env: NodeJS.ProcessEnv, dir: string, transport = fetch): Embedder {
   if (mode === 'local') return localEmbedder;
   const model = httpModel(env.EMBEDDING_MODEL, env.EMBEDDING_API_KEY?.trim());

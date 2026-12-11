@@ -10,7 +10,7 @@ import { redactSecrets } from '../redact.js';
 export const modes = ['deterministic', 'live', 'record', 'replay'] as const;
 export type Mode = typeof modes[number];
 export const usageSchema = z.object({ inputTokens: z.int().nonnegative(), outputTokens: z.int().nonnegative() });
-const recordingSchema = z.strictObject({
+export const recordingSchema = z.strictObject({
   key: z.string().regex(/^[0-9a-f]{64}$/), model: z.string(), text: z.string(), usage: usageSchema.optional(),
 });
 
