@@ -1,79 +1,85 @@
 {
-  "generatedAt": "2026-12-11T11:58:09.319Z",
+  "generatedAt": "2026-12-11T18:12:12.000Z",
   "mode": "deterministic",
   "weight": 0.4,
   "headline": {
-    "total": 4,
+    "total": 10,
     "deterministic": {
-      "n": 3,
-      "top1": 0.3333,
-      "top3": 0.3333,
-      "mrr": 0.3333,
+      "n": 8,
+      "top1": 0.25,
+      "top3": 0.25,
+      "mrr": 0.25,
       "top3Interval": [
-        0.0615,
-        0.7923
-      ]
+        0.0715,
+        0.5907
+      ],
+      "shortlistRecall": 0.25
     },
     "blended": {
-      "n": 3,
-      "top1": 0.3333,
-      "top3": 0.3333,
-      "mrr": 0.3333,
+      "n": 8,
+      "top1": 0.25,
+      "top3": 0.25,
+      "mrr": 0.25,
       "top3Interval": [
-        0.0615,
-        0.7923
-      ]
+        0.0715,
+        0.5907
+      ],
+      "shortlistRecall": 0.25
     }
   },
   "byTag": {
     "easy": {
-      "total": 1,
-      "deterministic": {
-        "n": 1,
-        "top1": 1,
-        "top3": 1,
-        "mrr": 1,
-        "top3Interval": [
-          0.2065,
-          1
-        ]
-      },
-      "blended": {
-        "n": 1,
-        "top1": 1,
-        "top3": 1,
-        "mrr": 1,
-        "top3Interval": [
-          0.2065,
-          1
-        ]
-      }
-    },
-    "hard": {
       "total": 2,
       "deterministic": {
         "n": 2,
-        "top1": 0,
-        "top3": 0,
-        "mrr": 0,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
         "top3Interval": [
-          0,
-          0.6576
-        ]
+          0.3424,
+          1
+        ],
+        "shortlistRecall": 1
       },
       "blended": {
         "n": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "top3Interval": [
+          0.3424,
+          1
+        ],
+        "shortlistRecall": 1
+      }
+    },
+    "hard": {
+      "total": 6,
+      "deterministic": {
+        "n": 6,
         "top1": 0,
         "top3": 0,
         "mrr": 0,
         "top3Interval": [
           0,
-          0.6576
-        ]
+          0.3903
+        ],
+        "shortlistRecall": 0
+      },
+      "blended": {
+        "n": 6,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.3903
+        ],
+        "shortlistRecall": 0
       }
     },
     "unanswerable": {
-      "total": 1,
+      "total": 2,
       "deterministic": {
         "n": 0,
         "top1": 0,
@@ -82,7 +88,8 @@
         "top3Interval": [
           0,
           0
-        ]
+        ],
+        "shortlistRecall": 0
       },
       "blended": {
         "n": 0,
@@ -92,12 +99,38 @@
         "top3Interval": [
           0,
           0
-        ]
+        ],
+        "shortlistRecall": 0
       }
     }
   },
   "byBugClass": {
-    "arithmetic regression": {
+    "HTTP response lifecycle": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      },
+      "blended": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      }
+    },
+    "binary parsing offset": {
       "total": 1,
       "deterministic": {
         "n": 1,
@@ -107,7 +140,8 @@
         "top3Interval": [
           0.2065,
           1
-        ]
+        ],
+        "shortlistRecall": 1
       },
       "blended": {
         "n": 1,
@@ -117,33 +151,11 @@
         "top3Interval": [
           0.2065,
           1
-        ]
+        ],
+        "shortlistRecall": 1
       }
     },
-    "configuration change": {
-      "total": 1,
-      "deterministic": {
-        "n": 1,
-        "top1": 0,
-        "top3": 0,
-        "mrr": 0,
-        "top3Interval": [
-          0,
-          0.7935
-        ]
-      },
-      "blended": {
-        "n": 1,
-        "top1": 0,
-        "top3": 0,
-        "mrr": 0,
-        "top3Interval": [
-          0,
-          0.7935
-        ]
-      }
-    },
-    "external outage": {
+    "damaged upstream input": {
       "total": 1,
       "deterministic": {
         "n": 0,
@@ -153,7 +165,8 @@
         "top3Interval": [
           0,
           0
-        ]
+        ],
+        "shortlistRecall": 0
       },
       "blended": {
         "n": 0,
@@ -163,10 +176,11 @@
         "top3Interval": [
           0,
           0
-        ]
+        ],
+        "shortlistRecall": 0
       }
     },
-    "timestamp unit regression": {
+    "database session configuration": {
       "total": 1,
       "deterministic": {
         "n": 1,
@@ -176,7 +190,8 @@
         "top3Interval": [
           0,
           0.7935
-        ]
+        ],
+        "shortlistRecall": 0
       },
       "blended": {
         "n": 1,
@@ -186,12 +201,163 @@
         "top3Interval": [
           0,
           0.7935
-        ]
+        ],
+        "shortlistRecall": 0
+      }
+    },
+    "dependency key validation": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      },
+      "blended": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      }
+    },
+    "dependency major upgrade": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      },
+      "blended": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      }
+    },
+    "empty collection reduction": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "top3Interval": [
+          0.2065,
+          1
+        ],
+        "shortlistRecall": 1
+      },
+      "blended": {
+        "n": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "top3Interval": [
+          0.2065,
+          1
+        ],
+        "shortlistRecall": 1
+      }
+    },
+    "environment configuration": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      },
+      "blended": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      }
+    },
+    "regional configuration": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      },
+      "blended": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ],
+        "shortlistRecall": 0
+      }
+    },
+    "upstream certificate expiration": {
+      "total": 1,
+      "deterministic": {
+        "n": 0,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0
+        ],
+        "shortlistRecall": 0
+      },
+      "blended": {
+        "n": 0,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0
+        ],
+        "shortlistRecall": 0
       }
     }
   },
   "abstention": {
-    "n": 1,
+    "n": 2,
     "deterministic": 1,
     "blended": 1
   },
@@ -210,25 +376,18 @@
   },
   "scenarios": [
     {
-      "id": "16-inventory",
+      "id": "blind-beacon-trailer-offset",
       "tag": "easy",
-      "bugClass": "arithmetic regression",
+      "bugClass": "binary parsing offset",
       "status": "deterministic",
-      "expectedCulprit": "1259cdcf430fa1ee7841266d1269b568714e4e8d",
+      "expectedCulprit": "a306ae9748d1775c979400447024df0274f2fe6d",
       "candidates": [
         {
-          "commitSha": "1259cdcf430fa1ee7841266d1269b568714e4e8d",
+          "commitSha": "a306ae9748d1775c979400447024df0274f2fe6d",
           "deterministicScore": 1,
           "llmConfidence": null,
           "finalScore": 1,
           "rank": 1
-        },
-        {
-          "commitSha": "332029b4da2ca818411c7aa79f61d72f9bd23e36",
-          "deterministicScore": 0.2,
-          "llmConfidence": null,
-          "finalScore": 0.2,
-          "rank": 2
         }
       ],
       "deterministicRank": 1,
@@ -236,51 +395,70 @@
       "calls": []
     },
     {
-      "id": "17-archive",
-      "tag": "hard",
-      "bugClass": "configuration change",
+      "id": "blind-carrier-expired-chain",
+      "tag": "unanswerable",
+      "bugClass": "upstream certificate expiration",
       "status": "deterministic",
-      "expectedCulprit": "3fad56cd397c979460dd4fd9aee4441aa2bde70c",
-      "candidates": [
-        {
-          "commitSha": "f8d0465b5dc1215c66fade427a114cb3893b23d9",
-          "deterministicScore": 0.4,
-          "llmConfidence": null,
-          "finalScore": 0.4,
-          "rank": 1
-        },
-        {
-          "commitSha": "aaeb0178c16c5db5509c0e202a3a30a6125d60c0",
-          "deterministicScore": 0.2,
-          "llmConfidence": null,
-          "finalScore": 0.2,
-          "rank": 2
-        }
-      ],
+      "expectedCulprit": null,
+      "candidates": [],
       "deterministicRank": null,
       "blendedRank": null,
       "calls": []
     },
     {
-      "id": "18-delivery",
+      "id": "blind-console-route-wildcard",
       "tag": "hard",
-      "bugClass": "timestamp unit regression",
+      "bugClass": "dependency major upgrade",
       "status": "deterministic",
-      "expectedCulprit": "6bde83b042c1d74089feabed1f9fd37a7d2fc18d",
+      "expectedCulprit": "506ffd5dbc130243c183b453ce995de55bb89ec0",
+      "candidates": [],
+      "deterministicRank": null,
+      "blendedRank": null,
+      "calls": []
+    },
+    {
+      "id": "blind-empty-till-close",
+      "tag": "easy",
+      "bugClass": "empty collection reduction",
+      "status": "deterministic",
+      "expectedCulprit": "706aa767c8c114baf79934c1a562927fac21a081",
       "candidates": [
         {
-          "commitSha": "83c81dca8dc25974575cdc81a6906932553f018d",
+          "commitSha": "706aa767c8c114baf79934c1a562927fac21a081",
           "deterministicScore": 1,
           "llmConfidence": null,
           "finalScore": 1,
           "rank": 1
-        },
+        }
+      ],
+      "deterministicRank": 1,
+      "blendedRank": 1,
+      "calls": []
+    },
+    {
+      "id": "blind-export-stream-headers",
+      "tag": "hard",
+      "bugClass": "HTTP response lifecycle",
+      "status": "deterministic",
+      "expectedCulprit": "baab53f462190b473fa6030a5943df0962ebe1e2",
+      "candidates": [],
+      "deterministicRank": null,
+      "blendedRank": null,
+      "calls": []
+    },
+    {
+      "id": "blind-kiosk-handoff-signing",
+      "tag": "hard",
+      "bugClass": "dependency key validation",
+      "status": "deterministic",
+      "expectedCulprit": "fceead807164d57c8793343eb34dcf4412156ee5",
+      "candidates": [
         {
-          "commitSha": "dec277ff60a5870949a4e61e2d989ddf2105af1b",
-          "deterministicScore": 0.5,
+          "commitSha": "f9764d6dcaf93141f6194294ec4aa650a390186b",
+          "deterministicScore": 1,
           "llmConfidence": null,
-          "finalScore": 0.5,
-          "rank": 2
+          "finalScore": 1,
+          "rank": 1
         }
       ],
       "deterministicRank": null,
@@ -288,27 +466,61 @@
       "calls": []
     },
     {
-      "id": "19-labels",
-      "tag": "unanswerable",
-      "bugClass": "external outage",
+      "id": "blind-renderer-scratch-volume",
+      "tag": "hard",
+      "bugClass": "environment configuration",
       "status": "deterministic",
-      "expectedCulprit": null,
+      "expectedCulprit": "b2d5590ada5e7057720d57ef9b18a6787b91ae31",
+      "candidates": [],
+      "deterministicRank": null,
+      "blendedRank": null,
+      "calls": []
+    },
+    {
+      "id": "blind-settlement-query-budget",
+      "tag": "hard",
+      "bugClass": "database session configuration",
+      "status": "deterministic",
+      "expectedCulprit": "095cdd8bed95cc4e797ec9a9d947f29e30108974",
       "candidates": [
         {
-          "commitSha": "77159b304808d2d8aa5bf3a3dcdd83e6aaad28dd",
-          "deterministicScore": 0.4,
+          "commitSha": "fffb7cf311505e127f6f03278d9e2e0d44cd70d8",
+          "deterministicScore": 1,
           "llmConfidence": null,
-          "finalScore": 0.4,
+          "finalScore": 1,
           "rank": 1
-        },
-        {
-          "commitSha": "e9cc85d0163c43efc3788cde11b7489bb1642449",
-          "deterministicScore": 0.2,
-          "llmConfidence": null,
-          "finalScore": 0.2,
-          "rank": 2
         }
       ],
+      "deterministicRank": null,
+      "blendedRank": null,
+      "calls": []
+    },
+    {
+      "id": "blind-statement-time-zone",
+      "tag": "hard",
+      "bugClass": "regional configuration",
+      "status": "deterministic",
+      "expectedCulprit": "d978905e6959a3fe9f65855ff7b08861cc2c1956",
+      "candidates": [
+        {
+          "commitSha": "20a6c6661106b60d575fbb089517457ced8ebe5b",
+          "deterministicScore": 1,
+          "llmConfidence": null,
+          "finalScore": 1,
+          "rank": 1
+        }
+      ],
+      "deterministicRank": null,
+      "blendedRank": null,
+      "calls": []
+    },
+    {
+      "id": "blind-supplier-gzip-truncation",
+      "tag": "unanswerable",
+      "bugClass": "damaged upstream input",
+      "status": "deterministic",
+      "expectedCulprit": null,
+      "candidates": [],
       "deterministicRank": null,
       "blendedRank": null,
       "calls": []

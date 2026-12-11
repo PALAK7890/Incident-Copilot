@@ -15,7 +15,7 @@ export async function queueIncidentAnalysis(db: Pool, projectId: string, inciden
        FROM target WHERE incidents.id = target.id AND target.analysis_status <> 'running'
          AND target.llm_status <> 'running' AND target.embed_status <> 'running' RETURNING incidents.id
      ), previous AS (
-       SELECT s.id, row_number() OVER (ORDER BY s.score DESC, s.committed_at DESC NULLS LAST, s.commit_sha COLLATE "C") AS rank
+       SELECT s.id, row_number() OVER (ORDER BY (s.nomination = 'stack_match') DESC, s.score DESC, s.committed_at DESC NULLS LAST, s.commit_sha COLLATE "C") AS rank
        FROM suspects s JOIN queued ON s.incident_id = queued.id
      ), reset_suspects AS (
        UPDATE suspects s SET rank = previous.rank, final_score = NULL, llm_confidence = NULL,

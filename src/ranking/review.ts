@@ -1,3 +1,4 @@
+import type { Nomination, RiskEvidence } from '../analysis/expansion.js';
 import type { LlmProvider } from '../config/provider.js';
 import type { GitHubCommit } from '../github/types.js';
 import { createHash } from 'node:crypto';
@@ -24,15 +25,16 @@ export function promptKey({ system, user }: { system: string; user: string }, pr
 }
 
 export function prepareReviewCandidates(commits: GitHubCommit[], shortlist: {
-  commitSha: string; deterministicScore: number; evidence: { matchedRepoPath: string }[];
+  commitSha: string; deterministicScore: number; nomination?: Nomination;
+  evidence: ({ matchedRepoPath: string } | RiskEvidence)[];
 }[]) {
   const bySha = new Map(commits.map((commit) => [commit.sha, commit]));
   return shortlist.flatMap((suspect) => {
     const commit = bySha.get(suspect.commitSha);
     if (!commit) return [];
-    const matched = new Set(suspect.evidence.map((item) => item.matchedRepoPath));
+    const matched = new Set(suspect.evidence.flatMap(item => 'reason' in item ? item.files : [item.matchedRepoPath]));
     return [{
-      ...commit, deterministicScore: suspect.deterministicScore,
+      ...commit, deterministicScore: suspect.deterministicScore, nomination: suspect.nomination,
       files: commit.files.map((file) => ({ ...file, matched: matched.has(file.filename) })),
     }];
   });

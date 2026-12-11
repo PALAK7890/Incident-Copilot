@@ -7,5 +7,7 @@ dist/
 
 eval/report.md
 eval/report.json
+eval/report-heldout.md
+eval/report-heldout.json
 eval/memory-report.*
 eval/recordings-embed/

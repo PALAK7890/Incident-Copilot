@@ -7,23 +7,29 @@ export interface StackFrame {
   column: number;
 }
 
-export function parseStack(stack: string): StackFrame[] {
-  const frames: StackFrame[] = [];
+export function parseAnalysisFrames(stack: string) {
+  const frames: (StackFrame & {inApp: boolean})[] = [];
   for (const line of stack.split('\n')) {
     const entry = line.trim();
     const match = /^at (?:(.*?) \()?(.+?):(\d+):(\d+)\)?$/.exec(entry);
     if (!match) continue;
     const [, functionName = '', rawFile = '', row, column] = match;
     const normalized = rawFile.replaceAll('\\', '/').replace(/^file:\/\//, '');
-    if (normalized.startsWith('node:') || normalized.includes('/node_modules/')) continue;
+    if (normalized.startsWith('node:')) continue;
+    const inApp = !/(^|\/)node_modules\//.test(normalized);
     frames.push({
-      file: normalized.replace(/^(.*?\/)?(?=(?:src|dist|app|lib)\/)/, ''),
+      inApp,
+      file: !inApp ? normalized : normalized.replace(/^(.*?\/)?(?=(?:src|dist|app|lib)\/)/, ''),
       functionName,
       line: Number(row),
       column: Number(column),
     });
   }
   return frames;
+}
+
+export function parseStack(stack: string): StackFrame[] {
+  return parseAnalysisFrames(stack).filter(frame => frame.inApp).map(({inApp: _inApp, ...frame}) => frame);
 }
 
 export function stackErrorType(stack: string) {

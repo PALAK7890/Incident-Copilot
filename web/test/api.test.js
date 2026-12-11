@@ -24,7 +24,7 @@ test('W19 offset pages exhaust on an empty page and stop at the cap',async()=>{
   }
 });
 test('W20 detail retains the server evidence, scores, optional nomination and llm fields',async()=>{
-  const item=detail(incident(),{suspects:[suspect(1,{nomination:'risk_file',finalScore:.91,llmConfidence:.8})]});
+  const item=detail(incident(),{suspects:[suspect(1,{nomination:'risk_file',evidence:[{reason:'dependency_manifest',files:['package.json']}],finalScore:.91,llmConfidence:.8})]});
   expect(await client(async()=>response(item)).getIncident(item.id)).toEqual(item);
 });
 test('W21 HTTP and network failures expose safe categorized errors',async()=>{

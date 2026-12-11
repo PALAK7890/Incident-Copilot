@@ -146,7 +146,7 @@ export function createApp(pool: Pool, memory = memoryConfig(),
        COALESCE((
          SELECT json_agg(json_build_object(
            'rank', rank, 'commitSha', commit_sha, 'score', score, 'message', message,
-           'author', author, 'committedAt', committed_at, 'htmlUrl', html_url, 'evidence', evidence,
+           'author', author, 'committedAt', committed_at, 'htmlUrl', html_url, 'evidence', evidence, 'nomination', nomination,
            'deterministicScore', score, 'llmConfidence', llm_confidence, 'finalScore', final_score,
            'llmReasoning', llm_reasoning, 'citations', llm_citations
          ) ORDER BY rank)

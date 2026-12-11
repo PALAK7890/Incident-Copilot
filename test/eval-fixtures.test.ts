@@ -10,13 +10,13 @@ import { redactSecrets } from '../src/redact.js';
 
 const dir = 'eval/scenarios';
 const scenarios = await loadScenarios(dir);
-test('E17 fifteen valid scenarios have distinct identities', () => {
-  assert.equal(scenarios.length, 15);
-  assert.equal(new Set(scenarios.map(s => s.id)).size, 15);
+test('E17 nineteen valid scenarios have distinct identities', () => {
+  assert.equal(scenarios.length, 19);
+  assert.equal(new Set(scenarios.map(s => s.id)).size, 19);
 });
 test('E18 corpus has labeled difficult cases and null culprits', () => {
-  assert.equal(scenarios.filter(s => s.expectedCulprit).length, 12);
-  assert.equal(scenarios.filter(s => s.tag === 'unanswerable').length, 3);
+  assert.equal(scenarios.filter(s => s.expectedCulprit).length, 15);
+  assert.equal(scenarios.filter(s => s.tag === 'unanswerable').length, 4);
   assert.ok(scenarios.filter(s => s.tag === 'easy').length >= 6);
   assert.ok(scenarios.filter(s => s.tag === 'hard').length >= 3);
 });

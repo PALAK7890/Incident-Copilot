@@ -6,23 +6,40 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { analysisConfig } from '../analysis/config.js';
 import { modeClient, modes, ReplayMissError } from './llm-modes.js';
-import { compareToBaseline, formatJson, formatReport, reportSchema, summarize } from './report.js';
+import { compareToBaseline, formatReport, reportSchema, summarize } from './report.js';
 import { evaluate } from './runner.js';
 import { loadScenarios } from './scenarios.js';
 
-const usage = 'Usage: npm run eval -- [--mode=deterministic|replay|live|record] [--scenarios=dir] [--recordings=dir] ' +
-  '[--out=file.md] [--baseline=file.json] [--min-top3=0..1] [--weight=0..1] [--sweep]';
+const usage = 'Usage: npm run eval -- [--mode=deterministic|replay|live|record] [--set=dev|heldout|all] ' +
+  '[--scenarios=dir] [--recordings=dir] [--out=file.md] [--baseline=file.json] [--min-top3=0..1] ' +
+  '[--min-recall=0..1] [--weight=0..1] [--sweep]';
 const number = z.string().trim().min(1).transform(Number).pipe(z.number().nonnegative());
 const fraction = number.pipe(z.number().max(1));
+const directories = {dev: 'eval/scenarios', heldout: 'eval/heldout'} as const;
+type SetName = keyof typeof directories;
+type Report = z.infer<typeof reportSchema>;
+
+async function readBaseline(path: string, name: SetName, all: boolean) {
+  const read = async (p: string) => JSON.parse(await readFile(p, 'utf8'));
+  const input = await read(path);
+  if (input.sets) return reportSchema.parse(input.sets[name]);
+  if (all && name === 'heldout') return reportSchema.parse(await read(resolve(dirname(path), 'baseline-heldout.json')));
+  return reportSchema.parse(input);
+}
+
 export async function runCli(args: string[], env = process.env, io = {
   log: (s: string) => console.log(s), error: (s: string) => console.error(s),
-}, fetchImpl: typeof fetch = fetch, generatedAt = new Date().toISOString()) {
+}, fetchImpl: typeof fetch = fetch, generatedAt?: string) {
   try {
     const { values } = parseArgs({ args, options: {
-      mode: { type: 'string', default: 'deterministic' }, scenarios: { type: 'string', default: 'eval/scenarios' },
+      mode: { type: 'string', default: 'deterministic' }, scenarios: { type: 'string' },
+      set: {type: 'string', default: 'dev'},
       recordings: { type: 'string', default: 'eval/recordings' }, out: { type: 'string' }, baseline: { type: 'string' },
-      'min-top3': { type: 'string' }, weight: { type: 'string' }, sweep: { type: 'boolean' },
+      'min-top3': { type: 'string' }, 'min-recall': {type: 'string'}, weight: { type: 'string' }, sweep: { type: 'boolean' },
     } });
+    const set = z.enum(['dev', 'heldout', 'all']).parse(values.set);
+    if (values.sweep && set === 'heldout') { io.error('sweep is dev-only'); return 2; }
+    if (set === 'all' && values.scenarios) throw new Error('choose one set for a custom directory');
     const mode = z.enum(modes).parse(values.mode);
     const config = analysisConfig(env);
     const { keyEnv } = providers[config.llmProvider];
@@ -32,32 +49,53 @@ export async function runCli(args: string[], env = process.env, io = {
       return 2;
     }
     const weight = fraction.optional().parse(values.weight) ?? config.deterministicWeight;
-    const minimum = fraction.optional().parse(values['min-top3']);
+    const minTop3 = fraction.optional().parse(values['min-top3']);
+    const minRecall = fraction.optional().parse(values['min-recall']);
     const prices = { inPerMTok: number.optional().parse(env.EVAL_PRICE_IN_PER_MTOK || undefined),
       outPerMTok: number.optional().parse(env.EVAL_PRICE_OUT_PER_MTOK || undefined) };
-    const baseline = values.baseline ? reportSchema.parse(JSON.parse(await readFile(values.baseline, 'utf8'))) : null;
-    const scenarios = await loadScenarios(values.scenarios);
-    if (apiKey && JSON.stringify(scenarios).includes(apiKey)) throw new Error('credential in scenario input');
     if (values.out && extname(values.out).toLowerCase() === '.json') throw new Error('markdown output required');
     const client = modeClient(mode, values.recordings, { ...config.llm, provider: config.llmProvider, apiKey, fetch: fetchImpl });
-    const observations = await evaluate(scenarios, client, config, mode === 'replay' ? () => 0 : undefined);
-    const report = summarize(observations, { mode, weight, prices, generatedAt, sweep: values.sweep });
-    const markdown = formatReport(report, { generatedAt });
+    const names: SetName[] = set === 'all' ? ['dev', 'heldout'] : [set];
+    const reports: Partial<Record<SetName, Report>> = {};
+    const sections: string[] = [];
+    const failures: string[] = [];
+    for (const name of names) {
+      const scenarios = await loadScenarios(values.scenarios ?? directories[name]);
+      const sweep = Boolean(values.sweep && name === 'dev');
+      if (sweep && values.scenarios) {
+        const blind = new Set((await loadScenarios(directories.heldout)).map(s => s.id));
+        if (scenarios.some(s => blind.has(s.id))) { io.error('sweep is dev-only'); return 2; }
+      }
+      if (apiKey && JSON.stringify(scenarios).includes(apiKey)) throw new Error('credential in scenario input');
+      // Offline reports use the fixture window end so identical inputs produce identical artifacts.
+      const timestamp = generatedAt ?? (mode === 'deterministic' || mode === 'replay'
+        ? new Date(Math.max(...scenarios.flatMap(s => s.commits.map(c => Date.parse(c.committedAt))))).toISOString()
+        : new Date().toISOString());
+      const observations = await evaluate(scenarios, client, config, mode === 'replay' ? () => 0 : undefined);
+      const report = summarize(observations, { mode, weight, prices, generatedAt: timestamp, sweep });
+      const current = report.headline.blended;
+      if (values.baseline) {
+        const baseline = await readBaseline(values.baseline, name, set === 'all');
+        report.baseline = {headline: baseline.headline, byTag: baseline.byTag, byBugClass: baseline.byBugClass};
+        const comparison = compareToBaseline(current, baseline.headline.blended);
+        if (!comparison.ok) failures.push(name + ': baseline regression in ' + comparison.regressions.join(', '));
+      }
+      if (minTop3 !== undefined && current.top3 < minTop3) failures.push(name + ': top 3 fell below the requested minimum');
+      if (minRecall !== undefined && current.shortlistRecall! < minRecall) failures.push(name + ': shortlist recall fell below the requested minimum');
+      reports[name] = report;
+      sections.push(formatReport(report, {generatedAt: timestamp, set: name}));
+    }
+    const markdown = sections.join('\n');
     if (values.out) {
       const output = resolve(values.out);
       const jsonPath = output.slice(0, output.length - extname(output).length) + '.json';
       await mkdir(dirname(output), { recursive: true });
       await writeFile(output, markdown);
-      await writeFile(jsonPath, JSON.stringify(formatJson(report), null, 2) + '\n');
+      await writeFile(jsonPath, JSON.stringify(set === 'all' ? {sets: reports} : reports[set], null, 2) + '\n');
     }
     io.log(markdown);
-    const current = report.headline.blended;
-    if (baseline) {
-      const comparison = compareToBaseline(current, baseline.headline.blended);
-      if (!comparison.ok) { io.error('Baseline regression in ' + comparison.regressions.join(', ')); return 1; }
-    }
-    if (minimum !== undefined && current.top3 < minimum) { io.error('Top 3 fell below the requested minimum'); return 1; }
-    return 0;
+    failures.forEach(message => io.error(message));
+    return failures.length ? 1 : 0;
   } catch (error) {
     io.error(error instanceof ReplayMissError ? 'replay_miss: no recording matches this prompt' :
       'Invalid evaluation configuration, scenario directory, recording, or report path.\n' + usage);

@@ -2,17 +2,18 @@ import { rankCandidates } from '../ranking/scoring.js';
 import { z } from 'zod';
 import type { Mode } from './llm-modes.js';
 import { modes, usageSchema } from './llm-modes.js';
-import { abstentionRate, computeMetrics, estimateCost, percentile, wilsonInterval, type Prices } from './metrics.js';
+import { abstentionRate, computeMetrics, estimateCost, percentile, shortlistRecall, wilsonInterval, type Prices } from './metrics.js';
 import { pickBestWeight, scores, sweepWeights, type Observation } from './runner.js';
 
 const fraction = z.number().min(0).max(1);
 const metric = z.object({ n: z.int().nonnegative(), top1: fraction, top3: fraction, mrr: fraction });
 const interval = z.tuple([fraction, fraction]);
-const summary = metric.extend({ top3Interval: interval });
+const summary = metric.extend({ top3Interval: interval, shortlistRecall: fraction.optional() });
 const pair = z.object({ total: z.int().nonnegative(), deterministic: summary, blended: summary });
 export const reportSchema = z.object({
   generatedAt: z.iso.datetime({ offset: true }), mode: z.enum(modes), weight: fraction,
   headline: pair, byTag: z.record(z.string(), pair), byBugClass: z.record(z.string(), pair),
+  baseline: z.object({headline: pair, byTag: z.record(z.string(), pair), byBugClass: z.record(z.string(), pair)}).optional(),
   abstention: z.object({ n: z.int().nonnegative(), deterministic: fraction, blended: fraction }),
   llmFailed: z.int().nonnegative(),
   calls: z.int().nonnegative(), callsWithUsage: z.int().nonnegative(), tokens: usageSchema, totalTokens: z.int().nonnegative(),
@@ -37,7 +38,7 @@ export function summarize(rows: Observation[], options: {
     const answerable = group.filter((s) => s.expectedCulprit !== null);
     function stats(det: boolean) {
       const ranks = answerable.map((s) => scores(s, weight, det).rank);
-      return { ...computeMetrics(ranks), top3Interval: wilsonInterval(ranks.filter((r) => r !== null && r <= 3).length, ranks.length) };
+      return { ...computeMetrics(ranks), shortlistRecall: shortlistRecall(ranks), top3Interval: wilsonInterval(ranks.filter((r) => r !== null && r <= 3).length, ranks.length) };
     }
     return { total: group.length, deterministic: stats(true), blended: stats(false) };
   }
@@ -77,17 +78,17 @@ export function summarize(rows: Observation[], options: {
 type Report = z.infer<typeof reportSchema>;
 export function formatJson(results: Report) { return reportSchema.parse(results); }
 
-export function formatReport(results: Report, { generatedAt }: { generatedAt: string }) {
+export function formatReport(results: Report, { generatedAt, set }: { generatedAt: string; set?: 'dev' | 'heldout' }) {
   const r = results;
-  const lines = ['# Incident Copilot evaluation', '', 'Generated ' + generatedAt + ' · Mode ' + r.mode +
+  const lines = ['# Incident Copilot evaluation' + (set ? ' — ' + (set === 'dev' ? 'Dev' : 'Held-out') : ''), '', 'Generated ' + generatedAt + ' · Mode ' + r.mode +
     ' · Deterministic weight ' + r.weight, ''];
   const table = (label: string, entries: Record<string, z.infer<typeof pair>>) => {
-    lines.push('## ' + label, '', '| Group | Ranking | N | Top 1 | Top 3 | MRR | 95% Wilson interval (top 3) |',
-      '|---|---|---:|---:|---:|---:|---|');
+    lines.push('## ' + label, '', '| Group | Ranking | N | Top 1 | Top 3 | MRR | Shortlist recall | 95% Wilson interval (top 3) |',
+      '|---|---|---:|---:|---:|---:|---:|---|');
     for (const [group, values] of Object.entries(entries)) {
       for (const method of ['deterministic', 'blended'] as const) {
         const m = values[method];
-        lines.push('| ' + [group.replaceAll('|', '\\|'), method, m.n, m.top1, m.top3, m.mrr, m.top3Interval.join('–')].join(' | ') + ' |');
+        lines.push('| ' + [group.replaceAll('|', '\\|'), method, m.n, m.top1, m.top3, m.mrr, m.shortlistRecall ?? 'n/a', m.top3Interval.join('–')].join(' | ') + ' |');
       }
     }
     lines.push('');
@@ -96,6 +97,11 @@ export function formatReport(results: Report, { generatedAt }: { generatedAt: st
   if (r.mode === 'deterministic') lines.push('This offline run uses deterministic scores in both rows. Live-model performance is unmeasured.', '');
   table('Per bug class', r.byBugClass);
   table('Per tag', r.byTag);
+  if (r.baseline) {
+    table('Baseline headline', {answerable: r.baseline.headline});
+    table('Baseline per tag', r.baseline.byTag);
+    table('Baseline per bug class', r.baseline.byBugClass);
+  }
   lines.push('Unanswerable scenarios: ' + r.abstention.n + '. Abstention rate at 0.5: deterministic ' +
     r.abstention.deterministic + ', blended ' + r.abstention.blended + '.', '',
     'LLM failures: ' + r.llmFailed + '. Calls: ' + r.calls + '. Calls with usage: ' + r.callsWithUsage + '.', '',

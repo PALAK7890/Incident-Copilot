@@ -69,7 +69,9 @@ export function DetailPanel({incident, label, onAction, onClose, client}) {
         <h4>{s.message}</h4>
         {s.llmReasoning && <p>{s.llmReasoning}</p>}
         {s.nomination === 'risk_file' && <p>Nominated for changing config or dependency files</p>}
-        {s.evidence.map((e, i) => <small key={i}><code>{e.matchedRepoPath}:{e.line}</code></small>)}
+        {s.evidence.map((e, i) => <small key={i}><code>
+          {'files' in e ? e.files.join(', ') : e.matchedRepoPath + ':' + e.line}
+        </code></small>)}
       </li>)}</ol>
     </ScrollableArea>
   </aside>;

@@ -1,0 +1,80 @@
+{
+  "id": "blind-export-stream-headers",
+  "title": "Opening a CSV download fails after sending the response headers",
+  "tag": "hard",
+  "bugClass": "HTTP response lifecycle",
+  "incident": {
+    "title": "CSV download closes before the first record",
+    "errorType": "Error",
+    "message": "Cannot set headers after they are sent to the client"
+  },
+  "stack": "Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client\n    at ServerResponse.setHeader (node:_http_outgoing:648:11)\n    at openCsv (/app/src/http/csv-response.ts:58:7)\n    at async downloadExport (/app/src/routes/download.ts:71:3)",
+  "expectedCulprit": "baab53f462190b473fa6030a5943df0962ebe1e2",
+  "commits": [
+    {
+      "message": "Quote commas in customer display names",
+      "author": "Jo Trinh",
+      "files": [
+        {
+          "filename": "src/csv/format.ts",
+          "status": "modified",
+          "patch": "@@ -24,4 +24,4 @@\n export function quoteCell(text: string) {\n-  if (!text.includes('\"')) return text;\n+  if (!/[\",\\r\\n]/.test(text)) return text;\n   return '\"' + text.replaceAll('\"', '\"\"') + '\"';\n }"
+        }
+      ],
+      "sha": "2b9b904d959c9f8ce2edef2f1a69edb20d41110e",
+      "committedAt": "2025-10-11T11:19:00Z"
+    },
+    {
+      "message": "Encode non-ASCII names for CSV attachments",
+      "author": "Ken Dyer",
+      "files": [
+        {
+          "filename": "src/http/disposition.ts",
+          "status": "modified",
+          "patch": "@@ -12,3 +12,3 @@\n export function attachmentName(name: string) {\n-  return `attachment; filename=\"${name}\"`;\n+  return `attachment; filename*=UTF-8''${encodeURIComponent(name)}`;\n }"
+        }
+      ],
+      "sha": "ba8724d2a920dec28f5aff07adc3c0fbc01f4b22",
+      "committedAt": "2025-10-11T10:23:00Z"
+    },
+    {
+      "message": "Compress larger exports in object storage",
+      "author": "Ari Webb",
+      "files": [
+        {
+          "filename": "src/exports/archive.ts",
+          "status": "modified",
+          "patch": "@@ -40,4 +40,4 @@\n   return bucket.write(key, contents, {\n-    gzip: false,\n+    gzip: contents.length > 1024 * 1024,\n     resumable: false,\n   });"
+        }
+      ],
+      "sha": "7210f0e8e372abfc342b193191723e8e1ff2f29b",
+      "committedAt": "2025-10-11T09:09:00Z"
+    },
+    {
+      "message": "Send CSV headers while waiting on storage",
+      "author": "Mel Lin",
+      "files": [
+        {
+          "filename": "src/http/csv-response.ts",
+          "status": "modified",
+          "patch": "@@ -54,6 +54,7 @@\n export async function openCsv(res: ServerResponse, artifact: Artifact) {\n   res.setHeader('Content-Type', 'text/csv');\n+  res.flushHeaders();\n   const meta = await artifact.stat();\n   res.setHeader('Content-Disposition', attachmentName(meta.name));\n   await pipeline(artifact.read(), res);\n }"
+        }
+      ],
+      "sha": "baab53f462190b473fa6030a5943df0962ebe1e2",
+      "committedAt": "2025-10-11T07:37:00Z"
+    },
+    {
+      "message": "Handle abandoned downloads in the request logger",
+      "author": "Tae West",
+      "files": [
+        {
+          "filename": "src/http/access-log.ts",
+          "status": "modified",
+          "patch": "@@ -22,3 +22,3 @@\n   res.on('close', () => {\n-    log.info({ status: res.statusCode });\n+    log.info({ status: res.statusCode, finished: res.writableFinished });\n   });"
+        }
+      ],
+      "sha": "a40c17d28935c15be82070b1a7d08dd06941d75b",
+      "committedAt": "2025-10-11T05:47:00Z"
+    }
+  ]
+}

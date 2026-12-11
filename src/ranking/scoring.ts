@@ -1,3 +1,4 @@
+import type { Nomination } from '../analysis/expansion.js';
 import type { GitHubCommit } from '../github/types.js';
 import { rankSuspects, type AnalysisFrame } from '../analysis/scoring.js';
 import type { buildPrompt } from '../llm/prompt.js';
@@ -5,6 +6,7 @@ import type { LlmResult } from '../llm/response.js';
 
 export interface Suspect {
   commitSha: string;
+  nomination?: Nomination;
   deterministicScore: number;
   committedAt: string | Date | null;
 }
@@ -35,7 +37,7 @@ export function rankCandidates(input: RankingInput) {
   const candidates = hasScores(input.candidates) ? input.candidates : rankSuspects(
     input.candidates.map(commit => ({ ...commit, htmlUrl: null })), input.frames ?? [],
     { topN: 'topN' in input ? input.topN ?? input.candidates.length : input.candidates.length },
-  ).map(commit => ({ commitSha: commit.sha, deterministicScore: commit.score, committedAt: commit.committedAt }));
+  ).map(commit => ({ commitSha: commit.sha, deterministicScore: commit.score, nomination: commit.nomination, committedAt: commit.committedAt }));
   const judgments = new Map(llmValue?.suspects.map((judgment) => [judgment.commitSha, judgment]));
   return candidates.map((suspect) => {
     const judgment = judgments.get(suspect.commitSha);
@@ -47,7 +49,7 @@ export function rankCandidates(input: RankingInput) {
       citations: judgment?.citations ?? null,
       finalScore: llmConfidence === null ? suspect.deterministicScore : blendScores(suspect.deterministicScore, llmConfidence, weight),
     };
-  }).sort((a, b) => b.finalScore - a.finalScore || b.deterministicScore - a.deterministicScore ||
+  }).sort((a, b) => (!llmValue && (Number(a.nomination === 'risk_file') - Number(b.nomination === 'risk_file'))) || b.finalScore - a.finalScore || b.deterministicScore - a.deterministicScore ||
     commitTime(b.committedAt) - commitTime(a.committedAt))
     .map((suspect, index) => ({ ...suspect, rank: index + 1 }));
 }

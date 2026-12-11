@@ -17,7 +17,12 @@ import { summarize } from '../src/eval/report.js';
 
 const scenarios = await loadScenarios('eval/scenarios');
 const config = analysisConfig({});
-const synthetic = scenarios.filter(s => ['04-timeout','12-lock','14-input'].includes(s.id));
+// These recorded prompts exercise a source-only deadline miss. The dev variant now tests configuration recall.
+const timeout = scenarios.find(s => s.id === '04-timeout')!;
+const sourceTimeout = {...timeout, commits: timeout.commits.map(c => c.sha !== timeout.expectedCulprit ? c : {
+  ...c, files: c.files.map(file => ({...file, filename: 'src/defaults.ts'})),
+})};
+const synthetic = [sourceTimeout, ...scenarios.filter(s => ['12-lock','14-input'].includes(s.id))];
 const directory = 'test/fixtures/synthetic-recordings';
 const opts = { ...config.llm, apiKey: 'sentinel-value-never-persist' };
 const options = { mode: 'replay' as const, generatedAt:'2026-05-01T00:00:00Z', weight:0.4 };
@@ -120,9 +125,9 @@ test('E33 deterministic evaluation is offline and follows the shared ranker', as
 });
 test('E34 unanswerable cases count only toward abstention', async () => {
   const report = summarize(await evaluate(scenarios,null),options);
-  assert.equal(report.headline.deterministic.n,12);
-  assert.equal(report.abstention.n,3);
-  assert.equal(report.abstention.deterministic,0.6667);
+  assert.equal(report.headline.deterministic.n,15);
+  assert.equal(report.abstention.n,4);
+  assert.equal(report.abstention.deterministic,0.75);
 });
 test('E35 cli writes only the report pair under the requested directory', async t => {
   const dir = await scratch(t);

@@ -41,9 +41,18 @@ test('E41 malformed mode flags and missing scenarios are usage errors', async ()
     assert.match(msg,/Usage:/);
   }
 });
-test('E42 threshold compares against the measured top three fraction', async () => {
+test('E42 threshold compares against the measured top three fraction', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ic-eval-gate-'));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const source = scenarios[0]!;
+  const culprit = source.commits.find(c => c.sha === source.expectedCulprit)!;
+  for (let i = 0; i < 6; i++) {
+    const scenario = {...source, id: String(i), commits:[culprit],
+      stack: i === 5 ? 'Error\n at fail (src/unrelated.ts:1:1)' : source.stack};
+    await writeFile(join(dir, i + '.json'), JSON.stringify(scenario));
+  }
   for(const [minimum,code] of [['0.84',1],['0.8333',0],['0.7',0]] as const) {
-    assert.equal(await runCli(['--min-top3='+minimum],{},quiet),code);
+    assert.equal(await runCli(['--scenarios='+dir,'--min-top3='+minimum],{},quiet),code);
   }
 });
 test('E43 sweep output appears only on request', async () => {

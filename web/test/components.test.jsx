@@ -36,11 +36,12 @@ test('W29 list and panel render hostile messages as inert text',async()=>{
   expect(screen.getAllByText(message)).toHaveLength(2); expect(document.querySelector('img')).toBeNull();
 });
 test('W30 suspects appear by rank with score and nomination-specific evidence',()=>{
-  const first=suspect(1,{nomination:'risk_file',finalScore:.93,message:'dependency change'});
+  const first=suspect(1,{nomination:'risk_file',evidence:[{reason:'dependency_manifest',files:['package.json']}],finalScore:.93,message:'dependency change'});
   const second=suspect(2,{message:'stack match',llmReasoning:'Touches the failing line'});
   render(<DetailPanel incident={detail(incident(),{suspects:[second,first]})} label="Payments"/>);
   const items=screen.getAllByRole('listitem');
   expect(within(items[0]).getByText('93%')).toBeTruthy();
+  expect(within(items[0]).getByText('package.json')).toBeTruthy();
   expect(within(items[0]).getByText(/Nominated for changing config/)).toBeTruthy();
   expect(within(items[1]).getByText('80%')).toBeTruthy(); expect(within(items[1]).getByText(second.llmReasoning)).toBeTruthy();
   expect(within(items[1]).queryByText(/Nominated/)).toBeNull();

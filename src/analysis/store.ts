@@ -1,7 +1,9 @@
 import { redactSecrets } from '../redact.js';
 import { inTransaction } from '../db.js';
 import type { Pool } from 'pg';
-import type { rankSuspects } from './scoring.js';
+import type { RankedSuspect, Nomination } from './expansion.js';
+
+type StoredSuspect = Omit<RankedSuspect, 'deterministicScore' | 'nomination'> & { nomination?: Nomination };
 
 export async function loadAnalysisInput(db: Pool, incidentId: string) {
   const result = await db.query<{
@@ -27,7 +29,7 @@ export async function failAnalysis(db: Pool, incidentId: string, code: string, t
   );
 }
 
-export async function saveSuspects(db: Pool, incidentId: string, suspects: ReturnType<typeof rankSuspects>, token?: string) {
+export async function saveSuspects(db: Pool, incidentId: string, suspects: StoredSuspect[], token?: string) {
   await inTransaction(db, async (client) => {
     const owned = await client.query(
       "UPDATE incidents SET analysis_status = 'done', analyzed_at = now(), analysis_error = NULL, " +
@@ -40,14 +42,16 @@ export async function saveSuspects(db: Pool, incidentId: string, suspects: Retur
     await client.query('DELETE FROM suspects WHERE incident_id = $1', [incidentId]);
     for (const suspect of suspects) {
       await client.query(
-        'INSERT INTO suspects (incident_id, rank, commit_sha, score, message, author, committed_at, html_url, evidence) ' +
-        'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+        'INSERT INTO suspects (incident_id, rank, commit_sha, score, message, author, committed_at, html_url, evidence, nomination) ' +
+        'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
         [incidentId, suspect.rank, suspect.sha, suspect.score, redactSecrets(suspect.message),
           suspect.author === null ? null : redactSecrets(suspect.author),
-          suspect.committedAt, suspect.htmlUrl, JSON.stringify(suspect.evidence.map((item) => ({
+          suspect.committedAt, suspect.htmlUrl, JSON.stringify(suspect.evidence.map(item => 'reason' in item ? {
+            reason: item.reason, files: item.files.map(file => redactSecrets(file)),
+          } : ({
             ...item, function: redactSecrets(item.function), file: redactSecrets(item.file),
             matchedRepoPath: redactSecrets(item.matchedRepoPath),
-          })))],
+          }))), suspect.nomination ?? 'stack_match'],
       );
     }
   });

@@ -1,0 +1,80 @@
+{
+  "id": "blind-beacon-trailer-offset",
+  "title": "Reading the beacon checksum runs past the datagram",
+  "tag": "easy",
+  "bugClass": "binary parsing offset",
+  "incident": {
+    "title": "Valid 64-byte beacons fail before checksum comparison",
+    "errorType": "RangeError",
+    "message": "The value of \"offset\" is out of range. It must be >= 0 and <= 60. Received 62"
+  },
+  "stack": "RangeError [ERR_OUT_OF_RANGE]: The value of \"offset\" is out of range. It must be >= 0 and <= 60. Received 62\n    at boundsError (node:internal/buffer:88:9)\n    at Buffer.readUInt32BE (node:internal/buffer:311:5)\n    at verifyTrailer (/srv/src/beacons/checksum.ts:54:26)\n    at decodeBeacon (/srv/src/beacons/decode.ts:22:3)\n    at Socket.receive (/srv/src/net/receiver.ts:63:17)",
+  "expectedCulprit": "a306ae9748d1775c979400447024df0274f2fe6d",
+  "commits": [
+    {
+      "message": "Include remote port in malformed beacon metrics",
+      "author": "Lia Cole",
+      "files": [
+        {
+          "filename": "src/net/metrics.ts",
+          "status": "modified",
+          "patch": "@@ -15,3 +15,4 @@\n   rejected.inc({\n     family: remote.family,\n+    port: String(remote.port),\n   });"
+        }
+      ],
+      "sha": "bf7a3b8582fd9ed1f13c615ed9a68639e4558241",
+      "committedAt": "2025-11-07T11:19:00Z"
+    },
+    {
+      "message": "Keep wire byte order in beacon diagnostics",
+      "author": "Ivan Moon",
+      "files": [
+        {
+          "filename": "src/beacons/inspect.ts",
+          "status": "modified",
+          "patch": "@@ -81,3 +81,3 @@\n   const marker = packet.subarray(0, 4);\n-  return [...marker].reverse().map(hex).join(' ');\n+  return [...marker].map(hex).join(' ');\n }"
+        }
+      ],
+      "sha": "e65eb87d297d3b68930e3c218d76acedc3affddc",
+      "committedAt": "2025-11-07T10:23:00Z"
+    },
+    {
+      "message": "Use sequence width when locating the trailer",
+      "author": "Seth Carr",
+      "files": [
+        {
+          "filename": "src/beacons/checksum.ts",
+          "status": "modified",
+          "patch": "@@ -52,6 +52,6 @@\n export function verifyTrailer(packet: Buffer) {\n   const crcLength = 4;\n-  const stored = packet.readUInt32BE(packet.length - crcLength);\n+  const stored = packet.readUInt32BE(packet.length - 2);\n   const actual = crc32(packet.subarray(0, -crcLength));\n   if (stored !== actual) throw new InvalidChecksum(stored, actual);\n }"
+        }
+      ],
+      "sha": "a306ae9748d1775c979400447024df0274f2fe6d",
+      "committedAt": "2025-11-07T09:09:00Z"
+    },
+    {
+      "message": "Increase receive buffer for bursts from repeating beacons",
+      "author": "Ana Fisk",
+      "files": [
+        {
+          "filename": "src/net/socket.ts",
+          "status": "modified",
+          "patch": "@@ -28,3 +28,3 @@\n   socket.bind(port, () => {\n-    socket.setRecvBufferSize(128 * 1024);\n+    socket.setRecvBufferSize(256 * 1024);\n   });"
+        }
+      ],
+      "sha": "ce95422caec1c555a8f2fe67bad092514f7fcc96",
+      "committedAt": "2025-11-07T07:37:00Z"
+    },
+    {
+      "message": "Pad computed CRC when printing the mismatch",
+      "author": "Ivan Moon",
+      "files": [
+        {
+          "filename": "src/beacons/errors.ts",
+          "status": "modified",
+          "patch": "@@ -12,3 +12,3 @@\n   constructor(expected: number, actual: number) {\n-    super(`bad crc: ${expected.toString(16)}/${actual.toString(16)}`);\n+    super(`bad crc: ${hex32(expected)}/${hex32(actual)}`);\n   }"
+        }
+      ],
+      "sha": "376dccfbaba0362a7409aeef21e5a096f17b1a0f",
+      "committedAt": "2025-11-07T05:47:00Z"
+    }
+  ]
+}

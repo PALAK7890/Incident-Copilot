@@ -1,3 +1,4 @@
+import { expandCandidates, type RankedSuspect } from './expansion.js';
 import type { GitHubCommit } from '../github/types.js';
 import type { StackFrame } from '../fingerprint.js';
 import { parsePatchHunks } from './patch.js';
@@ -5,7 +6,7 @@ import { pathMatches } from './paths.js';
 
 export type AnalysisFrame = Pick<StackFrame, 'file' | 'functionName' | 'line'> & { inApp: boolean };
 
-interface Evidence {
+export interface StackEvidence {
   frameIndex: number;
   function: string;
   file: string;
@@ -19,7 +20,7 @@ export function scoreCommit(commit: GitHubCommit, frames: AnalysisFrame[]) {
   const appFrames = frames.map((frame, frameIndex) => ({ frame, frameIndex }))
     .filter(({ frame }) => frame.inApp).slice(0, 10);
   const files = commit.files.map((file) => ({ ...file, hunks: parsePatchHunks(file.patch) }));
-  const evidence: Evidence[] = [];
+  const evidence: StackEvidence[] = [];
   let total = 0;
   for (const [appIndex, { frame, frameIndex }] of appFrames.entries()) {
     const matches = files.filter((file) => pathMatches(frame.file, file.filename));
@@ -43,10 +44,12 @@ function commitTime(value: string | null) {
 }
 
 export function rankSuspects(commits: GitHubCommit[], frames: AnalysisFrame[], { topN }: { topN: number }) {
-  return commits.map((commit) => ({ ...commit, ...scoreCommit(commit, frames) }))
+  const appFrames = frames.filter(frame => frame.inApp);
+  const matched: RankedSuspect[] = commits.map(commit => ({ ...commit, ...scoreCommit(commit, appFrames) }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || commitTime(b.committedAt) - commitTime(a.committedAt)
       || (a.sha < b.sha ? -1 : Number(a.sha > b.sha)))
     .slice(0, topN)
-    .map(({ files: _files, ...suspect }, index) => ({ ...suspect, rank: index + 1 }));
+    .map(({ files: _files, ...suspect }, index) => ({ ...suspect, nomination: 'stack_match', deterministicScore: suspect.score, rank: index + 1 }));
+  return expandCandidates({matched, commits, frames, topN});
 }

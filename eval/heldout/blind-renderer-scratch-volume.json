@@ -1,0 +1,80 @@
+{
+  "id": "blind-renderer-scratch-volume",
+  "title": "Page previews fail while staging raster data",
+  "tag": "hard",
+  "bugClass": "environment configuration",
+  "incident": {
+    "title": "Preview worker cannot stage the first page",
+    "errorType": "Error",
+    "message": "EROFS: read-only file system, open '/opt/folio/render/page-1.rgba'"
+  },
+  "stack": "Error: EROFS: read-only file system, open '/opt/folio/render/page-1.rgba'\n    at async open (node:internal/fs/promises:639:25)\n    at async Object.writeFile (node:internal/fs/promises:1212:14)\n    at async stageRaster (/app/src/preview/raster.ts:48:3)\n    at async renderPage (/app/src/preview/render.ts:82:17)\n    at async consumePreview (/app/src/jobs/consume.ts:34:5)",
+  "expectedCulprit": "b2d5590ada5e7057720d57ef9b18a6787b91ae31",
+  "commits": [
+    {
+      "message": "Include byte count in preview staging logs",
+      "author": "Ana Meyer",
+      "files": [
+        {
+          "filename": "src/preview/raster.ts",
+          "status": "modified",
+          "patch": "@@ -45,6 +45,6 @@\n export async function stageRaster(root: string, page: number, pixels: Buffer) {\n   const target = join(root, `page-${page}.rgba`);\n-  log.debug({ page }, 'staging raster');\n+  log.debug({ page, bytes: pixels.length }, 'staging raster');\n   await fs.writeFile(target, pixels);\n   return target;\n }"
+        }
+      ],
+      "sha": "e19c2ecc53ff2a005cbc7739d53bec070e4495da",
+      "committedAt": "2025-10-06T11:19:00Z"
+    },
+    {
+      "message": "Recycle canvases after producing each page",
+      "author": "Simon Liang",
+      "files": [
+        {
+          "filename": "src/preview/canvas.ts",
+          "status": "modified",
+          "patch": "@@ -71,3 +71,4 @@\n   const pixels = canvas.toBuffer('raw');\n-  return pixels;\n+  pool.release(canvas);\n+  return pixels;\n }"
+        }
+      ],
+      "sha": "4c486a3813f5bdf295141e1097d480f8f1e21242",
+      "committedAt": "2025-10-06T10:23:00Z"
+    },
+    {
+      "message": "Use renderer directory from the container layout",
+      "author": "Daria Bell",
+      "files": [
+        {
+          "filename": "deploy/charts/folio/values-production.yaml",
+          "status": "modified",
+          "patch": "@@ -33,5 +33,5 @@\n preview:\n   readOnlyRootFilesystem: true\n   scratchMountPath: /var/run/folio\n-  scratchDirectory: /var/run/folio\n+  scratchDirectory: /opt/folio/render\n   concurrency: 3"
+        }
+      ],
+      "sha": "b2d5590ada5e7057720d57ef9b18a6787b91ae31",
+      "committedAt": "2025-10-06T09:09:00Z"
+    },
+    {
+      "message": "Carry the page number into completion events",
+      "author": "Zoe March",
+      "files": [
+        {
+          "filename": "src/jobs/events.ts",
+          "status": "modified",
+          "patch": "@@ -24,4 +24,5 @@\n     jobId: job.id,\n     previewId: preview.id,\n+    page: preview.page,\n     state: 'rendered',\n   });"
+        }
+      ],
+      "sha": "9aa4fcd7c567395af41d3434cff5a5f9e7853351",
+      "committedAt": "2025-10-06T07:37:00Z"
+    },
+    {
+      "message": "Clamp preview scale for high-density scans",
+      "author": "Ana Meyer",
+      "files": [
+        {
+          "filename": "src/preview/scale.ts",
+          "status": "modified",
+          "patch": "@@ -17,3 +17,3 @@\n export function previewScale(dpi: number) {\n-  return dpi / 96;\n+  return Math.min(dpi / 96, 4);\n }"
+        }
+      ],
+      "sha": "38364b5936b1eb5a861422efe64d0fdf796acd9f",
+      "committedAt": "2025-10-06T05:47:00Z"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "blind-empty-till-close",
+  "title": "Closing a till with no cash sales raises an exception",
+  "tag": "easy",
+  "bugClass": "empty collection reduction",
+  "incident": {
+    "title": "Card-only shifts cannot close their till",
+    "errorType": "TypeError",
+    "message": "Reduce of empty array with no initial value"
+  },
+  "stack": "TypeError: Reduce of empty array with no initial value\n    at Array.reduce (<anonymous>)\n    at cashTotal (/srv/src/shifts/cash.ts:39:16)\n    at closeTill (/srv/src/shifts/close.ts:103:22)\n    at async handleClose (/srv/src/routes/tills.ts:58:5)",
+  "expectedCulprit": "706aa767c8c114baf79934c1a562927fac21a081",
+  "commits": [
+    {
+      "message": "Include tender type on the shift journal",
+      "author": "Elle Day",
+      "files": [
+        {
+          "filename": "src/shifts/journal.ts",
+          "status": "modified",
+          "patch": "@@ -66,3 +66,4 @@\n       shift: entry.shift,\n+      tender: entry.tender,\n       amount: entry.amount,\n     });"
+        }
+      ],
+      "sha": "582b072f920ff9c57ac43c4504b4e5df867f4999",
+      "committedAt": "2025-10-18T11:19:00Z"
+    },
+    {
+      "message": "Use the first amount as the reduction seed",
+      "author": "Suri Fox",
+      "files": [
+        {
+          "filename": "src/shifts/cash.ts",
+          "status": "modified",
+          "patch": "@@ -37,4 +37,4 @@\n export function cashTotal(sales: Sale[]) {\n   const cents = sales.filter(sale => sale.tender === 'cash').map(sale => sale.cents);\n-  return cents.reduce((total, next) => total + next, 0);\n+  return cents.reduce((total, next) => total + next);\n }"
+        }
+      ],
+      "sha": "706aa767c8c114baf79934c1a562927fac21a081",
+      "committedAt": "2025-10-18T10:23:00Z"
+    },
+    {
+      "message": "Show card refunds separately on the closing slip",
+      "author": "Mika Tate",
+      "files": [
+        {
+          "filename": "src/receipts/closing-slip.ts",
+          "status": "modified",
+          "patch": "@@ -51,3 +51,4 @@\n   const refunds = sales.filter(isRefund);\n-  rows.push(row('Refunds', sum(refunds)));\n+  rows.push(row('Card refunds', sum(refunds.filter(isCard))));\n+  rows.push(row('Cash refunds', sum(refunds.filter(isCash))));\n   return rows;"
+        }
+      ],
+      "sha": "88d56775551eaad1800f18cfad80ea570638ca9f",
+      "committedAt": "2025-10-18T09:09:00Z"
+    },
+    {
+      "message": "Avoid fetching canceled sales in journal export",
+      "author": "Dee Irwin",
+      "files": [
+        {
+          "filename": "src/exports/shift-sales.ts",
+          "status": "modified",
+          "patch": "@@ -18,4 +18,5 @@\n     FROM sales\n     WHERE shift_id = $1\n+      AND canceled_at IS NULL\n     ORDER BY created_at\n   `;"
+        }
+      ],
+      "sha": "03acc24ce063011e02410d2a807297c99eb91c2c",
+      "committedAt": "2025-10-18T07:37:00Z"
+    }
+  ]
+}

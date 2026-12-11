@@ -1,0 +1,67 @@
+{
+  "id": "blind-console-route-wildcard",
+  "title": "Console gateway stops while installing its fallback route",
+  "tag": "hard",
+  "bugClass": "dependency major upgrade",
+  "incident": {
+    "title": "Console gateway exits before listening",
+    "errorType": "TypeError",
+    "message": "Missing parameter name at index 1: *; visit https://git.new/pathToRegexpError for info"
+  },
+  "stack": "TypeError: Missing parameter name at index 1: *; visit https://git.new/pathToRegexpError for info\n    at name (/app/node_modules/path-to-regexp/dist/index.js:96:19)\n    at parse (/app/node_modules/path-to-regexp/dist/index.js:113:68)\n    at pathToRegexp (/app/node_modules/path-to-regexp/dist/index.js:267:58)\n    at Object.match (/app/node_modules/path-to-regexp/dist/index.js:237:30)\n    at matcher (/app/node_modules/router/lib/layer.js:86:23)\n    at new Layer (/app/node_modules/router/lib/layer.js:93:62)\n    at Function.route (/app/node_modules/router/index.js:428:17)\n    at Function.route (/app/node_modules/express/lib/application.js:257:22)\n    at app.<computed> [as get] (/app/node_modules/express/lib/application.js:478:22)\n    at registerConsoleFallback (/app/src/http/fallback.ts:29:7)",
+  "expectedCulprit": "506ffd5dbc130243c183b453ce995de55bb89ec0",
+  "commits": [
+    {
+      "message": "Load console assets from the distribution directory",
+      "author": "Malik Rees",
+      "files": [
+        {
+          "filename": "src/http/fallback.ts",
+          "status": "modified",
+          "patch": "@@ -27,4 +27,4 @@\n export function registerConsoleFallback(app: Express) {\n-  const shell = resolve('public', 'index.html');\n+  const shell = resolve('dist', 'console', 'index.html');\n   app.get('*', (_req, res) => res.sendFile(shell));\n }"
+        }
+      ],
+      "sha": "c721b941c0192a03c692a5ff824d6e05e4b4221f",
+      "committedAt": "2025-09-21T11:19:00Z"
+    },
+    {
+      "message": "Move the console gateway to Express 5",
+      "author": "June Neri",
+      "files": [
+        {
+          "filename": "services/console-gateway/package.json",
+          "status": "modified",
+          "patch": "@@ -18,5 +18,5 @@\n   \"dependencies\": {\n     \"compression\": \"1.8.0\",\n-    \"express\": \"4.21.2\",\n+    \"express\": \"5.1.0\",\n     \"helmet\": \"8.1.0\"\n   }"
+        }
+      ],
+      "sha": "506ffd5dbc130243c183b453ce995de55bb89ec0",
+      "committedAt": "2025-09-21T10:23:00Z"
+    },
+    {
+      "message": "Mount readiness on the internal route group",
+      "author": "Sam Owens",
+      "files": [
+        {
+          "filename": "src/http/health.ts",
+          "status": "modified",
+          "patch": "@@ -11,3 +11,3 @@\n export function registerHealth(app: Express) {\n-  app.get('/ready', reportReady);\n+  app.get('/internal/ready', reportReady);\n }"
+        }
+      ],
+      "sha": "c6c00818a5d08af088c32c911228d56b7b66a71f",
+      "committedAt": "2025-09-21T09:09:00Z"
+    },
+    {
+      "message": "Serve sourcemaps with a shorter cache lifetime",
+      "author": "Priya Roy",
+      "files": [
+        {
+          "filename": "src/http/assets.ts",
+          "status": "modified",
+          "patch": "@@ -64,3 +64,3 @@\n   if (path.endsWith('.map')) {\n-    res.setHeader('Cache-Control', 'public, max-age=86400');\n+    res.setHeader('Cache-Control', 'public, max-age=60');\n   }"
+        }
+      ],
+      "sha": "f9cee5f6346ca529344b0786f0c69b876ad683fc",
+      "committedAt": "2025-09-21T07:37:00Z"
+    }
+  ]
+}
