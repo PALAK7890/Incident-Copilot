@@ -1,0 +1,67 @@
+{
+  "id": "19-labels",
+  "title": "Carrier stops accepting requests during maintenance",
+  "tag": "unanswerable",
+  "bugClass": "external outage",
+  "incident": {
+    "title": "Carrier stops accepting requests during maintenance",
+    "errorType": "ProviderUnavailable",
+    "message": "Label gateway responded 503 with a maintenance notice"
+  },
+  "stack": "ProviderUnavailable: Label gateway responded 503 with a maintenance notice\n    at requestLabel (/srv/src/shipping/labels.ts:34:13)\n    at dispatch (/srv/src/jobs/shipments.ts:75:9)",
+  "expectedCulprit": null,
+  "commits": [
+    {
+      "sha": "77159b304808d2d8aa5bf3a3dcdd83e6aaad28dd",
+      "message": "Record shipping region alongside successful replies",
+      "author": "A. Marin",
+      "committedAt": "2026-04-03T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/shipping/labels.ts",
+          "status": "modified",
+          "patch": "@@ -53,1 +53,1 @@\n-  record(label.id);\n+  record(label.id, destination.region);"
+        }
+      ]
+    },
+    {
+      "sha": "e9cc85d0163c43efc3788cde11b7489bb1642449",
+      "message": "Emit a counter after shipment dispatch",
+      "author": "J. Chen",
+      "committedAt": "2026-04-04T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/jobs/shipments.ts",
+          "status": "modified",
+          "patch": "@@ -91,1 +91,1 @@\n-  return shipment;\n+  metrics.increment(\"shipped\"); return shipment;"
+        }
+      ]
+    },
+    {
+      "sha": "2b28f7302ccf808fd921fb3073a1813ff7751ead",
+      "message": "Keep the complete maintenance notice in support cases",
+      "author": "P. Weber",
+      "committedAt": "2026-04-05T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/support/carrier.ts",
+          "status": "modified",
+          "patch": "@@ -44,1 +44,1 @@\n-  return notice.title;\n+  return notice.description;"
+        }
+      ]
+    },
+    {
+      "sha": "40f19309e511953b1cf426896d58948d4cf2e58b",
+      "message": "Normalize postal code whitespace at form submission",
+      "author": "S. Roy",
+      "committedAt": "2026-04-06T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/forms/address.ts",
+          "status": "modified",
+          "patch": "@@ -37,1 +37,1 @@\n-  return zip;\n+  return zip.trim();"
+        }
+      ]
+    }
+  ]
+}

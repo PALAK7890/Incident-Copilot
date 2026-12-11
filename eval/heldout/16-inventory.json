@@ -1,0 +1,67 @@
+{
+  "id": "16-inventory",
+  "title": "Partially received stock goes negative",
+  "tag": "easy",
+  "bugClass": "arithmetic regression",
+  "incident": {
+    "title": "Partially received stock goes negative",
+    "errorType": "RangeError",
+    "message": "Reservation exceeds remaining stock"
+  },
+  "stack": "RangeError: Reservation exceeds remaining stock\n    at applyReceipt (/srv/src/warehouse/stock.ts:62:11)\n    at ingestBatch (/srv/src/jobs/receipts.ts:35:13)",
+  "expectedCulprit": "1259cdcf430fa1ee7841266d1269b568714e4e8d",
+  "commits": [
+    {
+      "sha": "332029b4da2ca818411c7aa79f61d72f9bd23e36",
+      "message": "Record the batch size before applying receipts",
+      "author": "A. Marin",
+      "committedAt": "2026-04-03T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/jobs/receipts.ts",
+          "status": "modified",
+          "patch": "@@ -16,1 +16,1 @@\n-  log(batch.id);\n+  log(batch.id, batch.items.length);"
+        }
+      ]
+    },
+    {
+      "sha": "1259cdcf430fa1ee7841266d1269b568714e4e8d",
+      "message": "Update the stock ledger when partial receipts arrive",
+      "author": "J. Chen",
+      "committedAt": "2026-04-04T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/warehouse/stock.ts",
+          "status": "modified",
+          "patch": "@@ -62,1 +62,1 @@\n-  return ledger.add(sku, units);\n+  return ledger.add(sku, -units);"
+        }
+      ]
+    },
+    {
+      "sha": "7345fce27d3d97e283106ef90d2f652e71ec46f2",
+      "message": "Include bin information in stock snapshots",
+      "author": "P. Weber",
+      "committedAt": "2026-04-05T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/warehouse/snapshot.ts",
+          "status": "modified",
+          "patch": "@@ -81,1 +81,1 @@\n-  return { sku, count };\n+  return { sku, count, bin };"
+        }
+      ]
+    },
+    {
+      "sha": "1fc6bdfdba5c7afb98feb150db00c7e225b8a4f5",
+      "message": "Preserve decimal quantities in inbound metrics",
+      "author": "S. Roy",
+      "committedAt": "2026-04-06T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/metrics/receipts.ts",
+          "status": "modified",
+          "patch": "@@ -28,1 +28,1 @@\n-  histogram.observe(Math.floor(quantity));\n+  histogram.observe(quantity);"
+        }
+      ]
+    }
+  ]
+}

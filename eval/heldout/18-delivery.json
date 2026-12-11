@@ -1,0 +1,67 @@
+{
+  "id": "18-delivery",
+  "title": "Scheduled notifications fire before their delivery window",
+  "tag": "hard",
+  "bugClass": "timestamp unit regression",
+  "incident": {
+    "title": "Scheduled notifications fire before their delivery window",
+    "errorType": "ScheduleError",
+    "message": "Delivery instant precedes the requested window"
+  },
+  "stack": "ScheduleError: Delivery instant precedes the requested window\n    at validateWindow (/srv/src/notifications/window.ts:80:9)\n    at deliver (/srv/src/notifications/send.ts:43:12)",
+  "expectedCulprit": "6bde83b042c1d74089feabed1f9fd37a7d2fc18d",
+  "commits": [
+    {
+      "sha": "6bde83b042c1d74089feabed1f9fd37a7d2fc18d",
+      "message": "Serialize deferred delivery times without a helper",
+      "author": "A. Marin",
+      "committedAt": "2026-04-03T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/notifications/enqueue.ts",
+          "status": "modified",
+          "patch": "@@ -31,1 +31,1 @@\n-  payload.deliverAtMs = at.getTime();\n+  payload.deliverAtMs = Math.floor(at.getTime() / 1000);"
+        }
+      ]
+    },
+    {
+      "sha": "dec277ff60a5870949a4e61e2d989ddf2105af1b",
+      "message": "Give delayed messages a separate trace label",
+      "author": "J. Chen",
+      "committedAt": "2026-04-04T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/notifications/send.ts",
+          "status": "modified",
+          "patch": "@@ -43,1 +43,1 @@\n-  validateWindow(input);\n+  trace(\"delivery\", () => validateWindow(input));"
+        }
+      ]
+    },
+    {
+      "sha": "83c81dca8dc25974575cdc81a6906932553f018d",
+      "message": "Include window boundaries in validation errors",
+      "author": "P. Weber",
+      "committedAt": "2026-04-05T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/notifications/window.ts",
+          "status": "modified",
+          "patch": "@@ -80,1 +80,1 @@\n-  throw new ScheduleError(reason);\n+  throw new ScheduleError(reason, { earliestMs });"
+        }
+      ]
+    },
+    {
+      "sha": "0ac6397cb615e82461351a3b5040f5b146613296",
+      "message": "Increase the number of ready messages read per poll",
+      "author": "S. Roy",
+      "committedAt": "2026-04-06T08:15:00Z",
+      "files": [
+        {
+          "filename": "src/jobs/poll.ts",
+          "status": "modified",
+          "patch": "@@ -22,1 +22,1 @@\n-  return readReady(10);\n+  return readReady(20);"
+        }
+      ]
+    }
+  ]
+}
