@@ -120,7 +120,7 @@ test('H9 the retention stage uses the injected six-hour clock and isolates worke
   assert.equal(await last(),+clock());
   now++; await tick(); assert.equal(await last(),now);
 
-  await f.db.query('ALTER TABLE retention_schedule RENAME TO disabled_test_table');
+  await f.db.query('ALTER TABLE retention_schedule RENAME COLUMN last_started_at TO disabled_test_column');
   const errors=t.mock.method(console,'error',()=>{});
   t.mock.timers.enable({apis:['setInterval']});
   const stop=startWorker({db:f.db,config:{...analysisConfig({}),pollMs:1},clock:deps.clock,embedder:localEmbedder});
