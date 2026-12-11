@@ -30,7 +30,7 @@ const eventBody = z.object({
 });
 
 const listQuery = z.object({
-  status: z.enum(['open', 'resolved']).optional(),
+  status: z.enum(['open', 'investigating', 'resolved']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });

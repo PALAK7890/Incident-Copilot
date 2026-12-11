@@ -81,7 +81,7 @@ function checked<T>(v: unknown, guard: (data: unknown) => data is T) {
   if (!guard(v)) throw new ApiError('bad_response');
   return v;
 }
-type ListOptions = { status?: 'open' | 'resolved'; limit?: number; offset?: number };
+type ListOptions = { status?: Incident['status']; limit?: number; offset?: number };
 export function createApiClient(options: {endpoint: string; apiKey: string; fetch?: typeof fetch}) {
   const endpoint = normalizeEndpoint(options.endpoint);
   const transport = options.fetch ?? globalThis.fetch;

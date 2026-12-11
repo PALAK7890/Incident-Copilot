@@ -22,7 +22,7 @@ export async function recordEvent(
     const {rows: [incident]} = await client.query<{id: string; event_count: number}>(
       `INSERT INTO incidents (project_id, fingerprint, message, first_seen, last_seen, event_count)
        VALUES ($1, $2, $3, statement_timestamp(), statement_timestamp(), 1)
-       ON CONFLICT (project_id, fingerprint) WHERE status = 'open' DO UPDATE SET
+       ON CONFLICT (project_id, fingerprint) WHERE status IN ('open','investigating') DO UPDATE SET
          first_seen = LEAST(incidents.first_seen, EXCLUDED.first_seen),
          last_seen = GREATEST(incidents.last_seen, EXCLUDED.last_seen),
          event_count = incidents.event_count + 1

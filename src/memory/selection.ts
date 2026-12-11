@@ -1,5 +1,5 @@
 export interface SimilarIncident {
-  incidentId: string; title: string; status: 'open' | 'resolved'; similarity: number; sameFingerprint: boolean;
+  incidentId: string; title: string; status: 'open' | 'investigating' | 'resolved'; similarity: number; sameFingerprint: boolean;
   resolutionNote: string | null; fixCommitSha: string | null; resolvedAt: string | null; eventCount: number; lastSeen: string;
 }
 const recent = (a: Recurrence) => Date.parse(a.resolvedAt ?? a.lastSeen);
