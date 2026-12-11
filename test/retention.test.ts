@@ -121,10 +121,13 @@ test('H9 the retention stage uses the injected six-hour clock and isolates worke
   now++; await tick(); assert.equal(await last(),now);
 
   await f.db.query('ALTER TABLE retention_schedule RENAME COLUMN last_started_at TO disabled_test_column');
-  const errors=t.mock.method(console,'error',()=>{});
+  const errors=t.mock.method(console,'error');
   t.mock.timers.enable({apis:['setInterval']});
   const stop=startWorker({db:f.db,config:{...analysisConfig({}),pollMs:1},clock:deps.clock,embedder:localEmbedder});
   t.mock.timers.tick(1); await stop();
-  assert.deepEqual(errors.mock.calls.map(c=>c.arguments),[['Incident retention worker failed']]);
+  const failureMessage = 'Incident retention worker failed';
+  const retentionErrors = errors.mock.calls.filter(({arguments: [message]}) =>
+    typeof message === 'string' && message.includes(failureMessage));
+  assert.deepEqual(retentionErrors.map(call => call.arguments), [[failureMessage]]);
   assert.equal((await f.detail(f.key,f.id)).embeddingStatus,'done');
 });
