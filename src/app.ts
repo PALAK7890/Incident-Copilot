@@ -6,6 +6,7 @@ import { queueIncidentAnalysis } from './analysis/state.js';
 import { hashKey } from './keys.js';
 import { registerPostmortemRoutes } from './postmortem/routes.js';
 import type { IssueWriter } from './postmortem/issues.js';
+import { requestLogger, type RequestLogOptions } from './logging/request.js';
 import { cors } from './cors.js';
 import { createTrafficLimits } from './ratelimit/traffic.js';
 import { normalizeIp, secondsUntilNextUtcMidnight } from './ratelimit/address.js';
@@ -40,6 +41,7 @@ const incidentFields = `id, fingerprint, message, status,
 
 interface TrafficOptions {
   issues?: IssueWriter;
+  logging?: RequestLogOptions;
   limits?: ReturnType<typeof rateLimitConfig>;
   clock?: () => number;
   corsOrigins?: string;
@@ -47,11 +49,13 @@ interface TrafficOptions {
 }
 
 export function createApp(pool: Pool, memory = memoryConfig(),
-  {issues, limits = rateLimitConfig(), clock = Date.now, corsOrigins, buckets = createTrafficLimits(limits, clock)}: TrafficOptions = {}) {
+  {issues, logging, limits = rateLimitConfig(), clock = Date.now, corsOrigins, buckets = createTrafficLimits(limits, clock)}: TrafficOptions = {}) {
   const {ipFlood, authFailures, projectApi, projectEvents} = buckets;
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', limits.trustProxy);
+  const logger = requestLogger(logging);
+  app.use(logger.middleware);
   app.use(cors(corsOrigins));
 
   app.get('/health', async (_req, res) => {
@@ -201,9 +205,10 @@ export function createApp(pool: Pool, memory = memoryConfig(),
 
   app.use(api);
 
-  const handleError: ErrorRequestHandler = (error, _req, res, next) => {
+  const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
     if (res.headersSent) {
-      next(error);
+      logger.unhandled(error, res);
+      res.destroy();
       return;
     }
     if (error.status === 413) {
@@ -218,7 +223,7 @@ export function createApp(pool: Pool, memory = memoryConfig(),
       res.status(415).json({ error: 'Unsupported request encoding' });
       return;
     }
-    console.error('Request failed', { name: error.name, code: error.code });
+    logger.unhandled(error, res);
     res.status(500).json({ error: 'Internal server error' });
   };
   app.use(handleError);
