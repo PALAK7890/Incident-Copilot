@@ -1,0 +1,67 @@
+{
+  "id": "blind-carrier-expired-chain",
+  "title": "Carrier quote endpoint presents an expired certificate",
+  "tag": "unanswerable",
+  "bugClass": "upstream certificate expiration",
+  "incident": {
+    "title": "Carrier quotes fail TLS verification from two regions and the carrier's own probe",
+    "errorType": "Error",
+    "message": "certificate has expired"
+  },
+  "stack": "Error: certificate has expired\n    at TLSSocket.onConnectSecure (node:_tls_wrap:1677:34)\n    at TLSSocket.emit (node:events:518:28)\n    at async requestQuote (/app/src/carriers/postage.ts:94:20)\n    at async estimateShipping (/app/src/checkout/estimate.ts:56:18)",
+  "expectedCulprit": null,
+  "commits": [
+    {
+      "message": "Attach parcel class to quote timings",
+      "author": "Luz Alba",
+      "files": [
+        {
+          "filename": "src/carriers/postage.ts",
+          "status": "modified",
+          "patch": "@@ -92,5 +92,5 @@\n export async function requestQuote(parcel: Parcel) {\n-  const stopTimer = quoteTime.startTimer();\n+  const stopTimer = quoteTime.startTimer({ class: parcel.class });\n   const response = await carrierHttp.post('/quote', serialize(parcel));\n   stopTimer();\n   return response.data;"
+        }
+      ],
+      "sha": "e717400d56f971a21fe2844f758e02d43d462d9b",
+      "committedAt": "2025-09-21T11:19:00Z"
+    },
+    {
+      "message": "Cap the number of idle carrier connections",
+      "author": "Amy Reed",
+      "files": [
+        {
+          "filename": "src/carriers/http-agent.ts",
+          "status": "modified",
+          "patch": "@@ -20,4 +20,4 @@\n const agent = new https.Agent({\n   keepAlive: true,\n-  maxFreeSockets: 24,\n+  maxFreeSockets: 8,\n });"
+        }
+      ],
+      "sha": "3e65a93cac0d2ada31980846c809c7d0be47f5fb",
+      "committedAt": "2025-09-21T10:23:00Z"
+    },
+    {
+      "message": "Uppercase country codes on outgoing parcels",
+      "author": "Ned An",
+      "files": [
+        {
+          "filename": "src/carriers/serialize.ts",
+          "status": "modified",
+          "patch": "@@ -38,3 +38,3 @@\n     postalCode: parcel.postalCode,\n-    country: parcel.country,\n+    country: parcel.country.toUpperCase(),\n     weight: parcel.weightGrams,"
+        }
+      ],
+      "sha": "ad665fa63a7aa33f5dfc2a0855bf0fd537695af9",
+      "committedAt": "2025-09-21T09:09:00Z"
+    },
+    {
+      "message": "Extend read timeout on the rate-card refresh",
+      "author": "Dev Jain",
+      "files": [
+        {
+          "filename": "src/carriers/rate-card.ts",
+          "status": "modified",
+          "patch": "@@ -31,4 +31,4 @@\n   const result = await client.get('/rate-card', {\n-    timeout: 2000,\n+    timeout: 4000,\n   });\n   return result.data;"
+        }
+      ],
+      "sha": "e33e4a95b49978e69f031747d5dbd81f06b10a29",
+      "committedAt": "2025-09-21T07:37:00Z"
+    }
+  ]
+}

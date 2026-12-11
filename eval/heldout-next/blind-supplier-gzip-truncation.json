@@ -1,0 +1,80 @@
+{
+  "id": "blind-supplier-gzip-truncation",
+  "title": "A supplier snapshot ends before the gzip trailer",
+  "tag": "unanswerable",
+  "bugClass": "damaged upstream input",
+  "incident": {
+    "title": "Supplier snapshot fails local gzip integrity check before import",
+    "errorType": "Error",
+    "message": "unexpected end of file"
+  },
+  "stack": "Error: unexpected end of file\n    at genericNodeError (node:internal/errors:983:15)\n    at Zlib.zlibOnError [as onerror] (node:zlib:190:17)\n    at processChunkSync (node:zlib:429:12)\n    at zlibBufferSync (node:zlib:179:12)\n    at syncBufferWrapper (node:zlib:789:14)\n    at unpackSnapshot (/app/src/suppliers/unpack.ts:42:17)\n    at runImport (/app/src/suppliers/import.ts:88:19)",
+  "expectedCulprit": null,
+  "commits": [
+    {
+      "message": "Measure the size of incoming supplier snapshots",
+      "author": "Max Lane",
+      "files": [
+        {
+          "filename": "src/suppliers/unpack.ts",
+          "status": "modified",
+          "patch": "@@ -40,4 +40,5 @@\n export function unpackSnapshot(payload: Buffer) {\n+  incomingBytes.observe(payload.byteLength);\n   const plain = gunzipSync(payload);\n   return parseSnapshot(plain);\n }"
+        }
+      ],
+      "sha": "dd4a35bf8c9945146cea7dd92b54184ffae50404",
+      "committedAt": "2025-10-04T11:19:00Z"
+    },
+    {
+      "message": "Increase filesystem read chunk size for snapshot copies",
+      "author": "Noor Chan",
+      "files": [
+        {
+          "filename": "src/suppliers/download.ts",
+          "status": "modified",
+          "patch": "@@ -27,4 +27,4 @@\n   await pipeline(\n-    createReadStream(source, { highWaterMark: 32 * 1024 }),\n+    createReadStream(source, { highWaterMark: 64 * 1024 }),\n     createWriteStream(destination),\n   );"
+        }
+      ],
+      "sha": "f0387a12e40c32be253a71ddf804ea002eca3601",
+      "committedAt": "2025-10-04T10:23:00Z"
+    },
+    {
+      "message": "Accept warehouse labels in parsed supplier records",
+      "author": "Lea Wade",
+      "files": [
+        {
+          "filename": "src/suppliers/parser.ts",
+          "status": "modified",
+          "patch": "@@ -63,3 +63,4 @@\n     supplierSku: row.sku,\n+    warehouseLabel: row.location || null,\n     pieces: Number(row.pieces),\n   };"
+        }
+      ],
+      "sha": "6f08ebf2a752965ae60b16d9d53f5494eada9bbc",
+      "committedAt": "2025-10-04T09:09:00Z"
+    },
+    {
+      "message": "Store archived snapshots under a month prefix",
+      "author": "Dia Snow",
+      "files": [
+        {
+          "filename": "src/suppliers/archive.ts",
+          "status": "modified",
+          "patch": "@@ -53,4 +53,4 @@\n export async function archiveAccepted(snapshot: Snapshot) {\n-  const key = `${snapshot.supplier}/${snapshot.id}.gz`;\n+  const key = `${snapshot.supplier}/${snapshot.month}/${snapshot.id}.gz`;\n   await archiveBucket.put(key, snapshot.compressed);\n }"
+        }
+      ],
+      "sha": "9a2df7ae1970aaf4b1e57d9f99c75eda557bb051",
+      "committedAt": "2025-10-04T07:37:00Z"
+    },
+    {
+      "message": "Log compressed and plain sizes for completed imports",
+      "author": "Max Lane",
+      "files": [
+        {
+          "filename": "src/suppliers/summary.ts",
+          "status": "modified",
+          "patch": "@@ -17,3 +17,5 @@\n     records: summary.count,\n+    bytesIn: summary.compressedBytes,\n+    bytesOut: summary.plainBytes,\n     elapsedMs: summary.elapsedMs,\n   });"
+        }
+      ],
+      "sha": "489324d9254b77e5c98764af4797131f72323397",
+      "committedAt": "2025-10-04T05:47:00Z"
+    }
+  ]
+}

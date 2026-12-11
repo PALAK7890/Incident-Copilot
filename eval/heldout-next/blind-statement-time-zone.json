@@ -1,0 +1,67 @@
+{
+  "id": "blind-statement-time-zone",
+  "title": "Pacific billing statements stop during date formatting",
+  "tag": "hard",
+  "bugClass": "regional configuration",
+  "incident": {
+    "title": "Pacific statement worker rejects the configured time zone",
+    "errorType": "RangeError",
+    "message": "Invalid time zone specified: America/San_Francisco"
+  },
+  "stack": "RangeError: Invalid time zone specified: America/San_Francisco\n    at new DateTimeFormat (<anonymous>)\n    at localCutoff (/opt/billing/src/statements/calendar.ts:63:21)\n    at makeStatement (/opt/billing/src/statements/statement.ts:109:18)\n    at runBatch (/opt/billing/src/tasks/statements.ts:52:11)",
+  "expectedCulprit": "d978905e6959a3fe9f65855ff7b08861cc2c1956",
+  "commits": [
+    {
+      "message": "Record statement locale on generated envelopes",
+      "author": "Ren Velas",
+      "files": [
+        {
+          "filename": "src/statements/envelope.ts",
+          "status": "modified",
+          "patch": "@@ -93,4 +93,5 @@\n   return {\n     accountId: statement.accountId,\n+    locale: statement.locale,\n     parts: statement.parts,\n   };"
+        }
+      ],
+      "sha": "7384af17be5bfcb709414a06ee4fa52f2ba2d164",
+      "committedAt": "2025-09-28T11:19:00Z"
+    },
+    {
+      "message": "Spell out months on printed statements",
+      "author": "Cora Banks",
+      "files": [
+        {
+          "filename": "src/statements/calendar.ts",
+          "status": "modified",
+          "patch": "@@ -61,7 +61,7 @@\n export function localCutoff(instant: Date, zone: string) {\n   const locale = 'en-US';\n   const formatter = new Intl.DateTimeFormat(locale, {\n-    year: 'numeric', month: '2-digit', day: '2-digit',\n+    year: 'numeric', month: 'short', day: '2-digit',\n     timeZone: zone,\n   });\n   return formatter.format(instant);"
+        }
+      ],
+      "sha": "20a6c6661106b60d575fbb089517457ced8ebe5b",
+      "committedAt": "2025-09-28T10:23:00Z"
+    },
+    {
+      "message": "Include due dates on credit statements",
+      "author": "Faye Holt",
+      "files": [
+        {
+          "filename": "src/statements/credits.ts",
+          "status": "modified",
+          "patch": "@@ -42,2 +42,3 @@\n     balance: credit.balance,\n+    dueDate: credit.dueDate?.toISOString(),\n     kind: 'credit',"
+        }
+      ],
+      "sha": "c0ed294b53fec2d49359f145629eba4dcecf3e88",
+      "committedAt": "2025-09-28T09:09:00Z"
+    },
+    {
+      "message": "Align Pacific worker settings with region inventory",
+      "author": "Ian Sato",
+      "files": [
+        {
+          "filename": "config/workers/pacific.toml",
+          "status": "modified",
+          "patch": "@@ -7,4 +7,4 @@\n [statements]\n locale = \"en-US\"\n-time_zone = \"America/Los_Angeles\"\n+time_zone = \"America/San_Francisco\"\n currency = \"USD\""
+        }
+      ],
+      "sha": "d978905e6959a3fe9f65855ff7b08861cc2c1956",
+      "committedAt": "2025-09-28T07:37:00Z"
+    }
+  ]
+}

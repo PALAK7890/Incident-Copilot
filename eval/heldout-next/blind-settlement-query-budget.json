@@ -1,0 +1,80 @@
+{
+  "id": "blind-settlement-query-budget",
+  "title": "Settlement batches cancel during the ledger scan",
+  "tag": "hard",
+  "bugClass": "database session configuration",
+  "incident": {
+    "title": "Nightly settlement scan canceled around 850 ms",
+    "errorType": "DatabaseError",
+    "message": "canceling statement due to statement timeout"
+  },
+  "stack": "error: canceling statement due to statement timeout\n    at /srv/node_modules/pg/lib/client.js:545:17\n    at async scanLedger (/srv/src/settlement/ledger.ts:116:18)\n    at async settleDay (/srv/src/settlement/run.ts:41:19)",
+  "expectedCulprit": "095cdd8bed95cc4e797ec9a9d947f29e30108974",
+  "commits": [
+    {
+      "message": "Carry interactive query budget into settlement deployment",
+      "author": "Mina Rowe",
+      "files": [
+        {
+          "filename": "deploy/production/settlement/kustomization.yaml",
+          "status": "modified",
+          "patch": "@@ -19,5 +19,5 @@\n   - name: settlement-env\n     literals:\n       - PGAPPNAME=settlement\n-      - PGOPTIONS=-c statement_timeout=30s\n+      - PGOPTIONS=-c statement_timeout=850ms\n       - LEDGER_PAGE_SIZE=500"
+        }
+      ],
+      "sha": "095cdd8bed95cc4e797ec9a9d947f29e30108974",
+      "committedAt": "2025-09-12T11:19:00Z"
+    },
+    {
+      "message": "Label database timings by operation",
+      "author": "Emil Clark",
+      "files": [
+        {
+          "filename": "src/settlement/ledger.ts",
+          "status": "modified",
+          "patch": "@@ -114,5 +114,5 @@\n export async function scanLedger(client: Client, date: string) {\n-  const stop = timings.start();\n+  const stop = timings.start({ operation: 'scan-ledger' });\n   const result = await client.query(ledgerSql, [date]);\n   stop();\n   return result.rows;"
+        }
+      ],
+      "sha": "fffb7cf311505e127f6f03278d9e2e0d44cd70d8",
+      "committedAt": "2025-09-12T10:23:00Z"
+    },
+    {
+      "message": "Skip empty accounts when posting settlement notices",
+      "author": "Tess Cole",
+      "files": [
+        {
+          "filename": "src/settlement/notices.ts",
+          "status": "modified",
+          "patch": "@@ -37,3 +37,4 @@\n   for (const account of accounts) {\n+    if (account.postedCents === 0) continue;\n     await publishNotice(account);\n   }"
+        }
+      ],
+      "sha": "cf4531eea26597356c75fcec4a2fba21f33fef2e",
+      "committedAt": "2025-09-12T09:09:00Z"
+    },
+    {
+      "message": "Release idle pool clients sooner",
+      "author": "Marc Park",
+      "files": [
+        {
+          "filename": "src/db/pool.ts",
+          "status": "modified",
+          "patch": "@@ -9,4 +9,4 @@\n export const pool = new Pool({\n   max: 10,\n-  idleTimeoutMillis: 60_000,\n+  idleTimeoutMillis: 20_000,\n });"
+        }
+      ],
+      "sha": "f0079519261c3b4295ee315a95d3980d09aae8d4",
+      "committedAt": "2025-09-12T07:37:00Z"
+    },
+    {
+      "message": "Use the day in the output shard name",
+      "author": "Emil Clark",
+      "files": [
+        {
+          "filename": "src/settlement/shard.ts",
+          "status": "modified",
+          "patch": "@@ -26,3 +26,3 @@\n export function shardName(day: string, sequence: number) {\n-  return `part-${sequence}.ndjson`;\n+  return `${day}-part-${sequence}.ndjson`;\n }"
+        }
+      ],
+      "sha": "3fc7fe3f2cec55ec146a816195aa3d29911d8027",
+      "committedAt": "2025-09-12T05:47:00Z"
+    }
+  ]
+}

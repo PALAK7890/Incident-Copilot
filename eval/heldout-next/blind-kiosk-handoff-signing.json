@@ -1,0 +1,80 @@
+{
+  "id": "blind-kiosk-handoff-signing",
+  "title": "Legacy kiosk handoffs fail during token signing",
+  "tag": "hard",
+  "bugClass": "dependency key validation",
+  "incident": {
+    "title": "Handoff signing stopped for the legacy 1024-bit kiosk key",
+    "errorType": "Error",
+    "message": "secretOrPrivateKey has a minimum key size of 2048 bits for RS256"
+  },
+  "stack": "Error: secretOrPrivateKey has a minimum key size of 2048 bits for RS256\n    at module.exports [as sign] (/srv/node_modules/jsonwebtoken/sign.js:136:22)\n    at issueHandoff (/srv/src/kiosks/handoff.ts:76:14)\n    at async beginSession (/srv/src/kiosks/session.ts:38:19)",
+  "expectedCulprit": "fceead807164d57c8793343eb34dcf4412156ee5",
+  "commits": [
+    {
+      "message": "Resolve kiosk key aliases in the inventory display",
+      "author": "Ji Hall",
+      "files": [
+        {
+          "filename": "src/admin/key-inventory.ts",
+          "status": "modified",
+          "patch": "@@ -45,4 +45,4 @@\n   return entries.map((entry) => ({\n-    label: entry.id,\n+    label: entry.alias || entry.id,\n     bits: entry.modulusLength,\n   }));"
+        }
+      ],
+      "sha": "d7e70c5b63a7955a56a39cd837352bbdba525a23",
+      "committedAt": "2025-11-04T11:19:00Z"
+    },
+    {
+      "message": "Add kiosk region to the handoff claims",
+      "author": "Kat Morgan",
+      "files": [
+        {
+          "filename": "src/kiosks/handoff.ts",
+          "status": "modified",
+          "patch": "@@ -74,4 +74,4 @@\n export function issueHandoff(kiosk: Kiosk, key: KeyObject) {\n-  const claims = { sub: kiosk.id };\n+  const claims = { sub: kiosk.id, region: kiosk.region };\n   return jwt.sign(claims, key, { algorithm: 'RS256', expiresIn: '5m' });\n }"
+        }
+      ],
+      "sha": "f9764d6dcaf93141f6194294ec4aa650a390186b",
+      "committedAt": "2025-11-04T10:23:00Z"
+    },
+    {
+      "message": "Reuse a parsed verification key until the cache expires",
+      "author": "Ben Ames",
+      "files": [
+        {
+          "filename": "src/kiosks/verify.ts",
+          "status": "modified",
+          "patch": "@@ -38,4 +38,4 @@\n export async function verifyHandoff(token: string, kid: string) {\n-  const key = await fetchPublicKey(kid);\n+  const key = await publicKeyCache.get(kid);\n   return jwt.verify(token, key, { algorithms: ['RS256'] });\n }"
+        }
+      ],
+      "sha": "23ebce6e8a1f1e44759b8e21f8b47c29d7a5996c",
+      "committedAt": "2025-11-04T09:09:00Z"
+    },
+    {
+      "message": "Normalize inventory date before logging kiosk sessions",
+      "author": "Kat Morgan",
+      "files": [
+        {
+          "filename": "src/kiosks/audit.ts",
+          "status": "modified",
+          "patch": "@@ -20,4 +20,4 @@\n   audit.info({\n-    enrolled: kiosk.enrolledAt,\n+    enrolled: kiosk.enrolledAt.toISOString(),\n     id: kiosk.id,\n   });"
+        }
+      ],
+      "sha": "2f996e8f59c63c3a19a0d6668584232c3204b581",
+      "committedAt": "2025-11-04T07:37:00Z"
+    },
+    {
+      "message": "Update JWT library to current major",
+      "author": "Eve Vance",
+      "files": [
+        {
+          "filename": "packages/kiosk-service/package.json",
+          "status": "modified",
+          "patch": "@@ -25,5 +25,5 @@\n   \"dependencies\": {\n     \"jose\": \"4.15.9\",\n-    \"jsonwebtoken\": \"8.5.1\",\n+    \"jsonwebtoken\": \"9.0.2\",\n     \"pino\": \"8.21.0\"\n   }"
+        }
+      ],
+      "sha": "fceead807164d57c8793343eb34dcf4412156ee5",
+      "committedAt": "2025-11-04T05:47:00Z"
+    }
+  ]
+}
