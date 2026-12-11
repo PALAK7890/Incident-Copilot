@@ -1,7 +1,7 @@
 {
   "id": "blind-export-stream-headers",
   "title": "Opening a CSV download fails after sending the response headers",
-  "tag": "easy",
+  "tag": "hard",
   "bugClass": "HTTP response lifecycle",
   "incident": {
     "title": "CSV download closes before the first record",

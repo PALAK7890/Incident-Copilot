@@ -29,51 +29,51 @@
   },
   "byTag": {
     "easy": {
-      "total": 3,
+      "total": 2,
       "deterministic": {
-        "n": 3,
-        "top1": 0.6667,
-        "top3": 0.6667,
-        "mrr": 0.6667,
+        "n": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
         "top3Interval": [
-          0.2077,
-          0.9385
+          0.3424,
+          1
         ],
-        "shortlistRecall": 0.6667
+        "shortlistRecall": 1
       },
       "blended": {
-        "n": 3,
-        "top1": 0.6667,
-        "top3": 0.6667,
-        "mrr": 0.6667,
+        "n": 2,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
         "top3Interval": [
-          0.2077,
-          0.9385
+          0.3424,
+          1
         ],
-        "shortlistRecall": 0.6667
+        "shortlistRecall": 1
       }
     },
     "hard": {
-      "total": 5,
+      "total": 6,
       "deterministic": {
-        "n": 5,
+        "n": 6,
         "top1": 0,
         "top3": 0,
         "mrr": 0,
         "top3Interval": [
           0,
-          0.4345
+          0.3903
         ],
         "shortlistRecall": 0
       },
       "blended": {
-        "n": 5,
+        "n": 6,
         "top1": 0,
         "top3": 0,
         "mrr": 0,
         "top3Interval": [
           0,
-          0.4345
+          0.3903
         ],
         "shortlistRecall": 0
       }
@@ -437,7 +437,7 @@
     },
     {
       "id": "blind-export-stream-headers",
-      "tag": "easy",
+      "tag": "hard",
       "bugClass": "HTTP response lifecycle",
       "status": "deterministic",
       "expectedCulprit": "baab53f462190b473fa6030a5943df0962ebe1e2",
