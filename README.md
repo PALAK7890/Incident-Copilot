@@ -95,6 +95,9 @@ Set `ANALYSIS_DAILY_LLM_LIMIT` for successful paid incident rankings and `PM_DAI
 | Dev | All answerable | 15 | 66.67% | 73.33% | 0.7000 | 73.33% | 48.05%–89.1% |
 | Dev | easy | 10 | 100% | 100% | 1.0000 | 100% | 72.25%–100% |
 | Dev | hard | 5 | 0% | 20% | 0.1000 | 20% | 3.62%–62.45% |
+| Held-out | All answerable | 8 | 25% | 25% | 0.2500 | 25% | 7.15%–59.07% |
+| Held-out | easy | 3 | 66.67% | 66.67% | 0.6667 | 66.67% | 20.77%–93.85% |
+| Held-out | hard | 5 | 0% | 0% | 0.0000 | 0% | 0%–43.45% |
 
 **Local token-overlap retrieval on synthetic fixtures** (local-hash-v1)
 
