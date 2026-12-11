@@ -6,6 +6,7 @@ FROM base AS build
 RUN npm ci --workspaces=false --ignore-scripts --no-audit --no-fund
 COPY tsconfig.json ./
 COPY src/ src/
+COPY scripts/seed-demo.ts scripts/seed-demo.ts
 RUN npm run build && printf '{"type":"module"}\n' > dist/package.json
 
 FROM base AS production-deps
