@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { normalizeEndpoint } from '../lib/api';
+import {Notice} from './Notice';
 import { maskKey } from '../lib/connections';
 
 export function ConnectForm({connections, onAdd, onRemove, onClose}) {
@@ -28,7 +29,7 @@ export function ConnectForm({connections, onAdd, onRemove, onClose}) {
       <label>Project label<input value={label} onChange={e => setLabel(e.target.value)} placeholder="Payments" maxLength={80} /></label>
       <label>API endpoint<input type="url" value={endpoint} onChange={e => setEndpoint(e.target.value)} placeholder="http://localhost:3000" /></label>
       <label>Project key<input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></label>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="connection" role="alert" title="Connection problem" message={error}/>}
       <button className="primary" disabled={busy}>{busy ? 'Connecting…' : 'Connect project'}</button>
     </form>}
   </section>;

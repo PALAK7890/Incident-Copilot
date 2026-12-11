@@ -1,5 +1,4 @@
 export type Status = 'open' | 'investigating' | 'resolved';
-export type Severity = 'critical' | Status;
 export interface Incident {
   id: string;
   fingerprint: string;

@@ -1,13 +1,8 @@
-import type { Incident, Severity, Status } from './types';
-
-export const statuses: Severity[] = ['critical', 'open', 'investigating', 'resolved'];
-export function severity(incident: Incident): Severity {
-  return incident.status === 'open' && incident.eventCount >= 200 ? 'critical' : incident.status;
-}
-const priority: Record<Status, number> = {open: 0, investigating: 1, resolved: 2};
+import type { Incident, Status } from "./types";
+const statusOrder: Record<Status, number> = {open: 0, investigating: 1, resolved: 2};
 
 export function selectTowers(incidents: Incident[], max = 60) {
-  return [...incidents].sort((a, b) => priority[a.status] - priority[b.status]
+  return [...incidents].sort((a, b) => statusOrder[a.status] - statusOrder[b.status]
     || Date.parse(b.lastSeen) - Date.parse(a.lastSeen) || a.id.localeCompare(b.id)).slice(0, max);
 }
 

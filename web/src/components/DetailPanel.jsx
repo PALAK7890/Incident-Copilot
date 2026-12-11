@@ -1,6 +1,9 @@
 import React, {useState} from 'react';
 import {PostmortemPanel} from './PostmortemPanel';
-import {severity} from '../lib/incidents';
+import {priorityFilter} from '../lib/priority';
+import {Priority} from './Priority';
+import {Notice} from './Notice';
+import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
 
 export function DetailPanel({incident, label, onAction, onClose, client}) {
   const [pending, setPending] = useState(false), [error, setError] = useState('');
@@ -23,15 +26,16 @@ export function DetailPanel({incident, label, onAction, onClose, client}) {
   const suspects = [...incident.suspects].sort((a, b) => a.rank - b.rank);
   return <aside className="panel detail" aria-label="Incident detail">
     <div className="section-head"><h2>Incident detail</h2><button onClick={onClose} aria-label="Close incident detail">Close</button></div>
-    <div className="panel-body">
-      <span className="badge"><i className={'dot ' + severity(incident)}/>{severity(incident)}</span>
+    <ScrollableArea label="Incident detail content" overscroll="contain" className="panel-body">
+      <Priority level={priorityFilter(incident)}/>
       <h3 className="error-title">{incident.message}</h3>
+      <div className="event-count"><strong>{incident.eventCount.toLocaleString()}</strong> events</div>
       <dl className="metadata"><div><dt>Project</dt><dd>{label}</dd></div>
-        <div><dt>Events</dt><dd>{incident.eventCount.toLocaleString()}</dd></div>
+        <div><dt>Status</dt><dd>{incident.status}</dd></div>
         <div><dt>First seen</dt><dd>{new Date(incident.firstSeen).toLocaleString()}</dd></div>
         {incident.analysisStatus && <div><dt>Analysis</dt><dd>{incident.analysisStatus}</dd></div>}
         {incident.llmStatus && <div><dt>LLM</dt><dd>{incident.llmStatus}</dd></div>}</dl>
-      {incident.analysisError && <p>{incident.analysisError}</p>}{incident.llmError && <p>{incident.llmError}</p>}
+      {incident.analysisError && <Notice title="Analysis error" message={incident.analysisError}/>}{incident.llmError && <Notice title="Model error" message={incident.llmError}/>}
       {incident.llmSummary && <p>{incident.llmSummary}</p>}{incident.llmRootCause && <p>{incident.llmRootCause}</p>}
       {incident.status !== 'resolved' && <div className="resolution-fields">
         <label>What fixed it? (optional)<textarea value={note} maxLength={1000} rows={2}
@@ -42,12 +46,12 @@ export function DetailPanel({incident, label, onAction, onClose, client}) {
       <div className="actions"><button className="primary" disabled={pending || incident.status === 'resolved'}
         onClick={resolve}>Resolve</button>
         <button disabled={pending} onClick={() => act('analyzeIncident')}>Re-analyze</button></div>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice role="alert" kind="conflict" title={error}/>}
       {incident.similar?.length > 0 && <section aria-label="Similar past incidents">
         <h3>Similar past incidents</h3>
-        {incident.regressionOf && <p>This error came back after incident #{incident.regressionOf} was resolved.</p>}
+        {incident.regressionOf && <Notice kind="return" title="Recurring incident" message={'This error came back after incident #' + incident.regressionOf + ' was resolved.'}/>}
         <ul className="suspects">{incident.similar.map(row => <li key={row.incidentId}>
-          <h4>{row.title}</h4><small>{row.status} · {Math.round(row.similarity * 100)}% similarity · {row.eventCount} {row.eventCount === 1 ? 'event' : 'events'}</small>
+          <h4>{row.title}</h4><small>{row.status}{', '}{Math.round(row.similarity * 100)}% similarity{', '}{row.eventCount} {row.eventCount === 1 ? 'event' : 'events'}</small>
           {row.sameFingerprint && <p>Seen before</p>}
           {row.resolutionNote && <p>{row.resolutionNote}</p>}
           {row.fixCommitSha && <code>{row.fixCommitSha}</code>}
@@ -58,11 +62,12 @@ export function DetailPanel({incident, label, onAction, onClose, client}) {
       {suspects.length === 0 && <p>No ranked commits yet.</p>}
       <ol className="suspects">{suspects.map(s => <li key={s.commitSha}>
         <div><code>{s.commitSha.slice(0, 7)}</code><strong>{Math.round((s.finalScore ?? s.score) * 100)}%</strong></div>
+        <meter min="0" max="1" value={s.finalScore ?? s.score} aria-label="Suspect score"/>
         <h4>{s.message}</h4>
         {s.llmReasoning && <p>{s.llmReasoning}</p>}
         {s.nomination === 'risk_file' && <p>Nominated for changing config or dependency files</p>}
-        {s.evidence.map((e, i) => <small key={i}>{e.matchedRepoPath} · line {e.line}</small>)}
+        {s.evidence.map((e, i) => <small key={i}><code>{e.matchedRepoPath}:{e.line}</code></small>)}
       </li>)}</ol>
-    </div>
+    </ScrollableArea>
   </aside>;
 }

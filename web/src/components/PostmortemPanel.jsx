@@ -1,6 +1,8 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {pollErrorMessage} from '../lib/api';
 import {createPoller} from '../lib/poller';
+import {Notice} from './Notice';
+import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
 import {DraftEditor} from './DraftEditor';
 
 const generationErrors = {
@@ -69,15 +71,15 @@ export function PostmortemPanel({incident, client}) {
   const issue = draft?.githubIssue;
   const repository = incident.githubRepo?.trim();
   return <section aria-label="Postmortem" className="postmortem"><h3>Postmortem</h3>
-    {(!status || status === 'failed') && <>{status === 'failed' && <p>Draft generation failed.</p>}
+    {(!status || status === 'failed') && <>{status === 'failed' && <Notice title="Draft generation failed."/>}
       <button disabled={busy} onClick={() => generate(false)}>Generate draft</button></>}
-    {polling && <p role="status">{timedOut ? 'The worker is still working on this draft.' : 'Draft generation ' + status + '.'}
-      {timedOut && <button disabled={busy} onClick={reload}>Check again</button>}</p>}
+    {polling && <Notice title={timedOut ? 'The worker is still working on this draft.' : 'Draft generation ' + status + '.'} action={timedOut && <button disabled={busy} onClick={reload}>Check again</button>}/>}
     {status === 'draft' && local && <>
-      {draft.generatedBy === 'template' && <p>This draft was built from recorded facts only. Fill in the analysis yourself or regenerate later.
-        {draft.error && ' ' + (generationErrors[draft.error] ?? draft.error.replaceAll('_',' '))}</p>}
+      {draft.generatedBy === 'template' && <Notice kind="document" title="Template draft"
+        message={'This draft was built from recorded facts only. Fill in the analysis yourself or regenerate later.' +
+          (draft.error ? ' ' + (generationErrors[draft.error] ?? draft.error.replaceAll('_',' ')) : '')}/>}
       <form onSubmit={e => { e.preventDefault(); act(async () => accept(await client.saveDraft(id,local,draft.version))); }}>
-        <DraftEditor value={local} disabled={busy} change={v => {setLocal(v); setDirty(true); setConfirm('');}} timeline={draft.content.timeline}/>
+        <ScrollableArea className="editor-scroll" label="Postmortem editor" overscroll="contain"><DraftEditor value={local} disabled={busy} change={v => {setLocal(v); setDirty(true); setConfirm('');}} timeline={draft.content.timeline}/></ScrollableArea>
         <button className="primary" disabled={busy || !dirty}>Save draft</button>
       </form>
       <div className="actions">
@@ -96,6 +98,7 @@ export function PostmortemPanel({incident, client}) {
         <button disabled={busy} onClick={() => generate(true)}>Replace edited draft</button></>}
         <button disabled={busy} onClick={() => setConfirm('')}>Cancel</button></div>}
     </>}
-    {error && <p role="alert">{error.message} <button disabled={busy} onClick={reload}>Reload draft</button></p>}
+    {error && <Notice role="alert" kind="conflict" title={error.code === 'version_conflict' ? 'Draft version conflict' : 'Draft unavailable'}
+      message={error.message} action={<button disabled={busy} onClick={reload}>Reload draft</button>}/>}
   </section>;
 }
