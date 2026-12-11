@@ -44,7 +44,7 @@
         {
           "filename": "src/kiosks/verify.ts",
           "status": "modified",
-          "patch": "@@ -38,4 +38,4 @@\n export async function verifyHandoff(token: string, kid: string) {\n-  const key = await fetchPublicKey(kid);\n+  const key = await publicKeyCache.get(kid);\n   return jwt.verify(token, key, { algorithms: ['RS256'] });\n }"
+          "patch": "@@ -38,4 +38,4 @@\n export async function verifyHandoff(signedHandoff: string, kid: string) {\n-  const key = await fetchPublicKey(kid);\n+  const key = await publicKeyCache.get(kid);\n   return jwt.verify(signedHandoff, key, { algorithms: ['RS256'] });\n }"
         }
       ],
       "sha": "23ebce6e8a1f1e44759b8e21f8b47c29d7a5996c",
