@@ -17,7 +17,12 @@ import { summarize } from '../src/eval/report.js';
 
 const scenarios = await loadScenarios('eval/scenarios');
 const config = analysisConfig({});
-const synthetic = scenarios.filter(s => ['04-timeout','12-lock','14-input'].includes(s.id));
+// These recorded prompts exercise a source-only deadline miss. The dev variant now tests configuration recall.
+const timeout = scenarios.find(s => s.id === '04-timeout')!;
+const sourceTimeout = {...timeout, commits: timeout.commits.map(c => c.sha !== timeout.expectedCulprit ? c : {
+  ...c, files: c.files.map(file => ({...file, filename: 'src/defaults.ts'})),
+})};
+const synthetic = [sourceTimeout, ...scenarios.filter(s => ['12-lock','14-input'].includes(s.id))];
 const directory = 'test/fixtures/synthetic-recordings';
 const opts = { ...config.llm, apiKey: 'sentinel-value-never-persist' };
 const options = { mode: 'replay' as const, generatedAt:'2026-05-01T00:00:00Z', weight:0.4 };

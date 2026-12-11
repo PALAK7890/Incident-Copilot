@@ -1,6 +1,6 @@
 import { inTransaction } from '../db.js';
 import type { Pool, PoolClient } from 'pg';
-import type { scoreCommit } from '../analysis/scoring.js';
+import type { Nomination, SuspectEvidence } from '../analysis/expansion.js';
 import type { LlmResult } from '../llm/response.js';
 import type { rankCandidates } from './scoring.js';
 
@@ -17,9 +17,9 @@ export async function loadRankingInput(db: Pool, incidentId: string) {
   );
   const suspects = await db.query<{
     commitSha: string; deterministicScore: number; committedAt: Date | null;
-    evidence: ReturnType<typeof scoreCommit>['evidence'];
+    nomination: Nomination; evidence: SuspectEvidence[];
   }>(
-    'SELECT commit_sha AS "commitSha", score AS "deterministicScore", committed_at AS "committedAt", evidence ' +
+    'SELECT commit_sha AS "commitSha", score AS "deterministicScore", committed_at AS "committedAt", nomination, evidence ' +
     'FROM suspects WHERE incident_id = $1 ORDER BY rank', [incidentId],
   );
   return { incident: incident.rows[0], suspects: suspects.rows };

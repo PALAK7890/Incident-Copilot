@@ -1,6 +1,6 @@
 import { analysisConfig } from '../analysis/config.js';
 import { rankSuspects } from '../analysis/scoring.js';
-import { parseStack } from '../fingerprint.js';
+import { parseAnalysisFrames } from '../fingerprint.js';
 import type { LlmClient, TokenUsage } from '../llm/client.js';
 import { LlmError } from '../llm/error.js';
 import { buildPrompt } from '../llm/prompt.js';
@@ -23,12 +23,12 @@ export interface Observation {
 }
 
 export function prepare(scenario: Scenario, config: ReturnType<typeof analysisConfig>) {
-  const frames = parseStack(scenario.stack).map((frame) => ({ ...frame, inApp: true }));
+  const frames = parseAnalysisFrames(scenario.stack);
   const commits = scenario.commits.map((commit) => ({ ...commit, htmlUrl: null }));
   const shortlist = rankSuspects(commits, frames, config);
-  const candidates = shortlist.map((s) => ({ commitSha: s.sha, deterministicScore: s.score, committedAt: s.committedAt }));
+  const candidates = shortlist.map((s) => ({ commitSha: s.sha, deterministicScore: s.score, nomination: s.nomination, committedAt: s.committedAt }));
   const review = prepareReviewCandidates(commits, shortlist.slice(0, config.llm.maxSuspects).map((s) => ({
-    commitSha: s.sha, deterministicScore: s.score, evidence: s.evidence,
+    commitSha: s.sha, deterministicScore: s.score, nomination: s.nomination, evidence: s.evidence,
   })));
   return { candidates, promptInput: { incident: scenario.incident, frames, candidates: review } };
 }

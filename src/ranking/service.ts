@@ -5,7 +5,7 @@ import { rankingBudget } from './budget.js';
 import { rankCandidates } from './scoring.js';
 import type { Pool } from 'pg';
 import type { analysisConfig } from '../analysis/config.js';
-import { parseStack } from '../fingerprint.js';
+import { parseAnalysisFrames } from '../fingerprint.js';
 import { fetchCommitDetails } from '../github/commits.js';
 import { GitHubError } from '../github/error.js';
 import type { GitHubSource } from '../github/types.js';
@@ -50,7 +50,7 @@ export async function rankIncident(incidentId: string, { db, github, llm, config
         title: incident.message, message: incident.latest_message ?? incident.message,
         errorType: /^\s*([\w.]+(?:Error|Exception)|Error)(?=[:\s]|$)/.exec(stack)?.[1] ?? '',
       },
-      frames: parseStack(stack).map((frame) => ({ ...frame, inApp: true })),
+      frames: parseAnalysisFrames(stack),
       candidates, history: similar,
     }, { maxChars: config.llm.maxPromptChars });
 

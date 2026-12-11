@@ -27,7 +27,7 @@ export interface Suspect {
   finalScore: number | null;
   llmConfidence: number | null;
   llmReasoning: string | null;
-  evidence: Evidence[];
+  evidence: (Evidence | {reason: 'dependency_manifest' | 'config_file'; files: string[]})[];
   nomination?: string;
   author: string | null;
   committedAt: string | null;

@@ -55,8 +55,9 @@ function isSuspect(v: unknown): v is Suspect {
   return number(v.rank) && string(v.commitSha) && string(v.message) && number(v.score)
     && [v.finalScore, v.deterministicScore, v.llmConfidence].every(n => n == null || number(n))
     && [v.nomination, v.llmReasoning, v.author, v.committedAt, v.htmlUrl].every(nullableText)
-    && Array.isArray(v.evidence) && v.evidence.every(e => record(e) && string(e.matchedRepoPath)
-      && number(e.line) && string(e.file) && typeof e.lineMatched === 'boolean')
+    && Array.isArray(v.evidence) && v.evidence.every(e => record(e) && (
+      string(e.matchedRepoPath) && number(e.line) && string(e.file) && typeof e.lineMatched === 'boolean'
+      || ['dependency_manifest', 'config_file'].some(kind => kind === e.reason) && Array.isArray(e.files) && e.files.every(string)))
     && (v.citations == null || Array.isArray(v.citations) && v.citations.every(e => record(e)
       && string(e.file) && (e.line == null || number(e.line))));
 }

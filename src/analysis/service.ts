@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { parseStack } from '../fingerprint.js';
+import { parseAnalysisFrames } from '../fingerprint.js';
 import { GitHubError } from '../github/error.js';
 import type { GitHubSource } from '../github/types.js';
 import { fetchCandidateCommits } from '../github/commits.js';
@@ -21,7 +21,7 @@ export async function analyzeIncident(incidentId: string, { db, github, config =
     return;
   }
 
-  const frames = parseStack(input.stack_trace ?? '').map((frame) => ({ ...frame, inApp: true }));
+  const frames = parseAnalysisFrames(input.stack_trace ?? '');
   const until = input.first_seen;
   const since = new Date(until.getTime() - config.lookbackDays * 86_400_000);
   try {
