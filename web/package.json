@@ -10,13 +10,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.17",
+    "@fontsource/abril-fatface": "5.3.1",
+    "@fontsource/hanken-grotesk": "5.3.1",
+    "@stylexjs/stylex": "0.19.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0"
   },
   "devDependencies": {
-    "@testing-library/react": "16.3.3",
     "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",
