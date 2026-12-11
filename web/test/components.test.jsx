@@ -231,3 +231,25 @@ test('U12 list and detail are independent scroll viewports outside the canvas',a
   expect(document.querySelector('.stage').scrollTop).toEqual(0);
   expect(listViewport.scrollTop).toEqual(0);
 });
+
+test('U11 a rate-limit banner counts down while the previous rows remain visible',async()=>{
+  vi.useFakeTimers();
+  const {client}=setup([incident()]);
+  list();await act(async()=>{});
+  client.fetchAllIncidents.mockRejectedValueOnce(new ApiError('rate_limited',45));
+  await act(async()=>vi.advanceTimersByTimeAsync(15000));
+  expect(screen.getByRole('alert').closest('.notice')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('45 seconds');
+  await act(async()=>vi.advanceTimersByTimeAsync(3000));
+  expect(screen.getByRole('alert').textContent).toContain('42 seconds');
+  expect(within(document.querySelector('.incident-list')).getByText('Payment failed')).toBeTruthy();
+});
+
+test('U15 the scene receives the reduced-motion preference and reacts to changes',async()=>{
+  const media=new EventTarget();media.matches=true;
+  vi.stubGlobal('matchMedia',vi.fn(()=>media));
+  setup([]);
+  expect(createWorld.mock.lastCall[1].reducedMotion).toBe(true);
+  act(()=>{media.matches=false;media.dispatchEvent(new Event('change'));});
+  expect(createWorld.mock.lastCall[1].reducedMotion).toBe(false);
+});
