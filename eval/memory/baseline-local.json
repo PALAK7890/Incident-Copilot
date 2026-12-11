@@ -1,0 +1,21 @@
+{
+  "model": "local-hash-v1",
+  "sets": {
+    "dev": {
+      "threshold": 0.75,
+      "related": 12,
+      "novel": 6,
+      "recallAt3": 0.75,
+      "mrr": 0.75,
+      "falsePositiveRate": 0
+    },
+    "heldout": {
+      "threshold": 0.75,
+      "related": 8,
+      "novel": 6,
+      "recallAt3": 0.625,
+      "mrr": 0.625,
+      "falsePositiveRate": 0
+    }
+  }
+}

@@ -1,0 +1,317 @@
+{
+  "generatedAt": "2026-12-11T11:58:09.319Z",
+  "mode": "deterministic",
+  "weight": 0.4,
+  "headline": {
+    "total": 4,
+    "deterministic": {
+      "n": 3,
+      "top1": 0.3333,
+      "top3": 0.3333,
+      "mrr": 0.3333,
+      "top3Interval": [
+        0.0615,
+        0.7923
+      ]
+    },
+    "blended": {
+      "n": 3,
+      "top1": 0.3333,
+      "top3": 0.3333,
+      "mrr": 0.3333,
+      "top3Interval": [
+        0.0615,
+        0.7923
+      ]
+    }
+  },
+  "byTag": {
+    "easy": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "top3Interval": [
+          0.2065,
+          1
+        ]
+      },
+      "blended": {
+        "n": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "top3Interval": [
+          0.2065,
+          1
+        ]
+      }
+    },
+    "hard": {
+      "total": 2,
+      "deterministic": {
+        "n": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.6576
+        ]
+      },
+      "blended": {
+        "n": 2,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.6576
+        ]
+      }
+    },
+    "unanswerable": {
+      "total": 1,
+      "deterministic": {
+        "n": 0,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0
+        ]
+      },
+      "blended": {
+        "n": 0,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "byBugClass": {
+    "arithmetic regression": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "top3Interval": [
+          0.2065,
+          1
+        ]
+      },
+      "blended": {
+        "n": 1,
+        "top1": 1,
+        "top3": 1,
+        "mrr": 1,
+        "top3Interval": [
+          0.2065,
+          1
+        ]
+      }
+    },
+    "configuration change": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ]
+      },
+      "blended": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ]
+      }
+    },
+    "external outage": {
+      "total": 1,
+      "deterministic": {
+        "n": 0,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0
+        ]
+      },
+      "blended": {
+        "n": 0,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0
+        ]
+      }
+    },
+    "timestamp unit regression": {
+      "total": 1,
+      "deterministic": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ]
+      },
+      "blended": {
+        "n": 1,
+        "top1": 0,
+        "top3": 0,
+        "mrr": 0,
+        "top3Interval": [
+          0,
+          0.7935
+        ]
+      }
+    }
+  },
+  "abstention": {
+    "n": 1,
+    "deterministic": 1,
+    "blended": 1
+  },
+  "llmFailed": 0,
+  "calls": 0,
+  "callsWithUsage": 0,
+  "tokens": {
+    "inputTokens": 0,
+    "outputTokens": 0
+  },
+  "totalTokens": 0,
+  "estimatedCost": null,
+  "latency": {
+    "p50": 0,
+    "p95": 0
+  },
+  "scenarios": [
+    {
+      "id": "16-inventory",
+      "tag": "easy",
+      "bugClass": "arithmetic regression",
+      "status": "deterministic",
+      "expectedCulprit": "1259cdcf430fa1ee7841266d1269b568714e4e8d",
+      "candidates": [
+        {
+          "commitSha": "1259cdcf430fa1ee7841266d1269b568714e4e8d",
+          "deterministicScore": 1,
+          "llmConfidence": null,
+          "finalScore": 1,
+          "rank": 1
+        },
+        {
+          "commitSha": "332029b4da2ca818411c7aa79f61d72f9bd23e36",
+          "deterministicScore": 0.2,
+          "llmConfidence": null,
+          "finalScore": 0.2,
+          "rank": 2
+        }
+      ],
+      "deterministicRank": 1,
+      "blendedRank": 1,
+      "calls": []
+    },
+    {
+      "id": "17-archive",
+      "tag": "hard",
+      "bugClass": "configuration change",
+      "status": "deterministic",
+      "expectedCulprit": "3fad56cd397c979460dd4fd9aee4441aa2bde70c",
+      "candidates": [
+        {
+          "commitSha": "f8d0465b5dc1215c66fade427a114cb3893b23d9",
+          "deterministicScore": 0.4,
+          "llmConfidence": null,
+          "finalScore": 0.4,
+          "rank": 1
+        },
+        {
+          "commitSha": "aaeb0178c16c5db5509c0e202a3a30a6125d60c0",
+          "deterministicScore": 0.2,
+          "llmConfidence": null,
+          "finalScore": 0.2,
+          "rank": 2
+        }
+      ],
+      "deterministicRank": null,
+      "blendedRank": null,
+      "calls": []
+    },
+    {
+      "id": "18-delivery",
+      "tag": "hard",
+      "bugClass": "timestamp unit regression",
+      "status": "deterministic",
+      "expectedCulprit": "6bde83b042c1d74089feabed1f9fd37a7d2fc18d",
+      "candidates": [
+        {
+          "commitSha": "83c81dca8dc25974575cdc81a6906932553f018d",
+          "deterministicScore": 1,
+          "llmConfidence": null,
+          "finalScore": 1,
+          "rank": 1
+        },
+        {
+          "commitSha": "dec277ff60a5870949a4e61e2d989ddf2105af1b",
+          "deterministicScore": 0.5,
+          "llmConfidence": null,
+          "finalScore": 0.5,
+          "rank": 2
+        }
+      ],
+      "deterministicRank": null,
+      "blendedRank": null,
+      "calls": []
+    },
+    {
+      "id": "19-labels",
+      "tag": "unanswerable",
+      "bugClass": "external outage",
+      "status": "deterministic",
+      "expectedCulprit": null,
+      "candidates": [
+        {
+          "commitSha": "77159b304808d2d8aa5bf3a3dcdd83e6aaad28dd",
+          "deterministicScore": 0.4,
+          "llmConfidence": null,
+          "finalScore": 0.4,
+          "rank": 1
+        },
+        {
+          "commitSha": "e9cc85d0163c43efc3788cde11b7489bb1642449",
+          "deterministicScore": 0.2,
+          "llmConfidence": null,
+          "finalScore": 0.2,
+          "rank": 2
+        }
+      ],
+      "deterministicRank": null,
+      "blendedRank": null,
+      "calls": []
+    }
+  ]
+}
