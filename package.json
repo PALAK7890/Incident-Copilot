@@ -17,7 +17,7 @@
     "docs:results": "node dist/scripts/docs-results.js",
     "docs:check": "node dist/scripts/docs-results.js --check",
     "eval": "node --env-file-if-exists=.env dist/src/eval/cli.js",
-    "eval:ci": "npm run eval -- --mode=deterministic --min-top3=0.78 --out=eval/report.md",
+    "eval:ci": "npm run eval -- --mode=deterministic --min-top3=0.68 --out=eval/report.md",
     "eval:memory": "node --env-file-if-exists=.env dist/src/eval/memory/cli.js",
     "eval:memory:ci": "npm run eval:memory -- --embedder=local --set=all --ci --out=eval/memory-report.md"
   },

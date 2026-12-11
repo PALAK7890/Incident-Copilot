@@ -120,9 +120,9 @@ test('E33 deterministic evaluation is offline and follows the shared ranker', as
 });
 test('E34 unanswerable cases count only toward abstention', async () => {
   const report = summarize(await evaluate(scenarios,null),options);
-  assert.equal(report.headline.deterministic.n,12);
-  assert.equal(report.abstention.n,3);
-  assert.equal(report.abstention.deterministic,0.6667);
+  assert.equal(report.headline.deterministic.n,15);
+  assert.equal(report.abstention.n,4);
+  assert.equal(report.abstention.deterministic,0.75);
 });
 test('E35 cli writes only the report pair under the requested directory', async t => {
   const dir = await scratch(t);

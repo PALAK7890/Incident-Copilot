@@ -92,12 +92,9 @@ Set `ANALYSIS_DAILY_LLM_LIMIT` for successful paid incident rankings and `PM_DAI
 
 | Set | Group | Answerable n | Top 1 | Top 3 | MRR | Shortlist recall | Top 3 Wilson interval |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Dev | All answerable | 12 | 75% | 83.33% | 0.7917 | — | 55.2%–95.3% |
-| Dev | easy | 9 | 100% | 100% | 1.0000 | — | 70.08%–100% |
-| Dev | hard | 3 | 0% | 33.33% | 0.1667 | — | 6.15%–79.23% |
-| Held-out | All answerable | 3 | 33.33% | 33.33% | 0.3333 | — | 6.15%–79.23% |
-| Held-out | easy | 1 | 100% | 100% | 1.0000 | — | 20.65%–100% |
-| Held-out | hard | 2 | 0% | 0% | 0.0000 | — | 0%–65.76% |
+| Dev | All answerable | 15 | 66.67% | 73.33% | 0.7000 | 73.33% | 48.05%–89.1% |
+| Dev | easy | 10 | 100% | 100% | 1.0000 | 100% | 72.25%–100% |
+| Dev | hard | 5 | 0% | 20% | 0.1000 | 20% | 3.62%–62.45% |
 
 **Local token-overlap retrieval on synthetic fixtures** (local-hash-v1)
 
