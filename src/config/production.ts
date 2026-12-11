@@ -22,6 +22,7 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
   if (limit !== undefined && (!/^\d+$/.test(limit) || !Number.isSafeInteger(Number(limit))))
     errors.push('ANALYSIS_DAILY_LLM_LIMIT');
 
+  if (env.RETENTION_DAYS !== undefined && !validDailyLimit(env.RETENTION_DAYS)) errors.push('RETENTION_DAYS');
   if (env.PM_DAILY_LIMIT !== undefined && !validDailyLimit(env.PM_DAILY_LIMIT)) errors.push('PM_DAILY_LIMIT');
   if (!env.GITHUB_ISSUES_TOKEN?.trim()) warn(issuesWarning);
   errors.push(...productionRateLimitErrors(env));
