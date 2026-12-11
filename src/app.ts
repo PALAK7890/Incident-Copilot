@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { recordEvent } from './incidents.js';
 import { queueIncidentAnalysis } from './analysis/state.js';
 import { hashKey } from './keys.js';
-import { postmortemRoutes } from './postmortem/routes.js';
+import { registerPostmortemRoutes } from './postmortem/routes.js';
 import type { IssueWriter } from './postmortem/issues.js';
 import { cors } from './cors.js';
 import { createTrafficLimits } from './ratelimit/traffic.js';
@@ -129,7 +129,7 @@ export function createApp(pool: Pool, memory = memoryConfig(),
     next();
   });
 
-  api.use('/incidents/:id', postmortemRoutes(pool, issues));
+  registerPostmortemRoutes(api, pool, issues);
   api.get('/incidents/:id', async (req, res) => {
     const result = await pool.query(
       `SELECT ${incidentFields}, (SELECT status FROM postmortems WHERE incident_id=incidents.id) AS "postmortemStatus",

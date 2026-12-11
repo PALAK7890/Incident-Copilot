@@ -12,9 +12,9 @@ const fields = `status, version, edited, generated_by AS "generatedBy", content,
   END AS "githubIssue", updated_at AS "updatedAt"`;
 const scope = 'incident_id=$1 AND EXISTS (SELECT 1 FROM incidents WHERE id=$1 AND project_id=$2)';
 
-export function postmortemRoutes(db: Pool, issues?: IssueWriter) {
-  const router = express.Router({mergeParams: true});
-  router.use(['/postmortem','/postmortem.md'], async (req, res, next) => {
+export function registerPostmortemRoutes(router: express.Router, db: Pool, issues?: IssueWriter) {
+  const path = '/incidents/:id/postmortem';
+  router.use([path,path+'.md'], async (req, res, next) => {
     const incident = (await db.query(`SELECT i.id,i.status,i.message AS title,p.name,p.github_repo AS repo
       FROM incidents i JOIN projects p ON i.project_id=p.id WHERE i.id=$1 AND p.id=$2`,
       [req.params.id,res.locals.projectId])).rows[0];
@@ -23,7 +23,7 @@ export function postmortemRoutes(db: Pool, issues?: IssueWriter) {
     next();
   }, express.json({limit: '64kb'}));
 
-  router.post('/postmortem', async (req, res) => {
+  router.post(path, async (req, res) => {
     const parsed = enqueue.safeParse(req.body === undefined && !Number(req.get('content-length')) && !req.get('transfer-encoding') ? {} : req.body);
     if (!parsed.success) return res.status(400).json({error: 'invalid_request'});
     const incident = res.locals.incident;
@@ -39,19 +39,21 @@ export function postmortemRoutes(db: Pool, issues?: IssueWriter) {
     res.status(409).json({error: row?.edited ? 'edited' : 'already_running'});
   });
 
-  router.get(['/postmortem','/postmortem.md'], async (req,res) => {
+  const getPostmortem: express.RequestHandler = async (req,res) => {
     const i = res.locals.incident;
     const {rows: [row]} = await db.query('SELECT ' + fields + ' FROM postmortems WHERE ' + scope,[i.id,res.locals.projectId]);
     if (!row) return res.status(404).json({error:'no_postmortem'});
-    if (req.path.endsWith('.md')) {
+    if (req.route.path === path + '.md') {
       if (row.status !== 'draft' || !row.content) return res.status(404).json({error:'no_postmortem'});
       return res.attachment('incident-' + i.id + '-postmortem.md').type('text/markdown').send(renderMarkdown(row.content,
         {incidentTitle:i.title,projectName:i.name,generatedBy:row.generatedBy,neutralize:false}));
     }
     res.json(row);
-  });
+  };
+  router.get(path, getPostmortem);
+  router.get(path + '.md', getPostmortem);
 
-  router.put('/postmortem', async (req,res) => {
+  router.put(path, async (req,res) => {
     const body = edit.safeParse(req.body);
     if (!body.success) return res.status(400).json({error:'invalid_request'});
     const args = [res.locals.incident.id,res.locals.projectId];
@@ -64,6 +66,5 @@ export function postmortemRoutes(db: Pool, issues?: IssueWriter) {
     if (row.status !== 'draft') return res.status(409).json({error:'not_ready'});
     res.status(409).json({error:'version_conflict',currentVersion:row.version});
   });
-  router.post('/postmortem/issues', createFollowup(db,issues));
-  return router;
+  router.post(path + '/issues', createFollowup(db,issues));
 }
