@@ -73,11 +73,12 @@ export function PostmortemPanel({incident, client}) {
   return <section aria-label="Postmortem" className="postmortem"><h3>Postmortem</h3>
     {(!status || status === 'failed') && <>{status === 'failed' && <Notice title="Draft generation failed."/>}
       <button disabled={busy} onClick={() => generate(false)}>Generate draft</button></>}
-    {polling && <Notice title={timedOut ? 'The worker is still working on this draft.' : 'Draft generation ' + status + '.'} action={timedOut && <button disabled={busy} onClick={reload}>Check again</button>}/>}
+    {polling && <Notice title={timedOut ? 'The worker is still working on this draft.' : status === 'pending' ? 'Waiting to start the draft.' : 'Writing the draft.'} action={timedOut && <button disabled={busy} onClick={reload}>Check again</button>}/>}
+    {status === 'draft' && !local && !error && <p>Loading the saved draft…</p>}
     {status === 'draft' && local && <>
       {draft.generatedBy === 'template' && <Notice kind="document" title="Template draft"
         message={'This draft was built from recorded facts only. Fill in the analysis yourself or regenerate later.' +
-          (draft.error ? ' ' + (generationErrors[draft.error] ?? draft.error.replaceAll('_',' ')) : '')}/>}
+          (draft.error ? ' ' + (generationErrors[draft.error] ?? 'The model could not generate this draft.') : '')}/>}
       <form onSubmit={e => { e.preventDefault(); act(async () => accept(await client.saveDraft(id,local,draft.version))); }}>
         <ScrollableArea className="editor-scroll" label="Postmortem editor" overscroll="contain"><DraftEditor value={local} disabled={busy} change={v => {setLocal(v); setDirty(true); setConfirm('');}} timeline={draft.content.timeline}/></ScrollableArea>
         <button className="primary" disabled={busy || !dirty}>Save draft</button>

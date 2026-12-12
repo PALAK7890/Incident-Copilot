@@ -39,12 +39,13 @@ test('W30 suspects appear by rank with score and nomination-specific evidence',(
   const first=suspect(1,{nomination:'risk_file',evidence:[{reason:'dependency_manifest',files:['package.json']}],finalScore:.93,message:'dependency change'});
   const second=suspect(2,{message:'stack match',llmReasoning:'Touches the failing line'});
   render(<DetailPanel incident={detail(incident(),{suspects:[second,first]})} label="Payments"/>);
+  fireEvent.click(screen.getByText('More details'));
   const items=screen.getAllByRole('listitem');
-  expect(within(items[0]).getByText('93%')).toBeTruthy();
+  expect(within(items[0]).getByText('93% match')).toBeTruthy();
   expect(within(items[0]).getByText('package.json')).toBeTruthy();
-  expect(within(items[0]).getByText(/Nominated for changing config/)).toBeTruthy();
-  expect(within(items[1]).getByText('80%')).toBeTruthy(); expect(within(items[1]).getByText(second.llmReasoning)).toBeTruthy();
-  expect(within(items[1]).queryByText(/Nominated/)).toBeNull();
+  expect(within(items[0]).getByText('Changed config or dependencies')).toBeTruthy();
+  expect(within(items[1]).getByText('80% match')).toBeTruthy(); expect(within(items[1]).getByText(second.llmReasoning)).toBeTruthy();
+  expect(within(items[1]).queryByText('Changed config or dependencies')).toBeNull();
 });
 test('W31 filters update the scene and the visible totals',async()=>{
   setup([incident('a',{eventCount:200}),incident('b',{eventCount:7})]);
@@ -95,26 +96,27 @@ test('W36 actions wait for success, refetch, retain state on error and explain c
   fireEvent.click(button('Resolve')); expect(button('Resolve').disabled).toBe(true); expect(button('Re-analyze').disabled).toBe(true);
   expect(client.getIncident).toHaveBeenCalledTimes(1);
   client.getIncident.mockResolvedValueOnce(detail({...row,status:'resolved'}));
-  await act(async()=>done()); await within(panel()).findByText('resolved');
+  await act(async()=>done()); await within(panel()).findByText('Resolved',{selector:'strong'});
   expect(client.getIncident).toHaveBeenCalledTimes(2);
   client.analyzeIncident.mockRejectedValueOnce(Error('Service unavailable'));
   fireEvent.click(button('Re-analyze')); await screen.findByRole('alert');
-  expect(screen.getByRole('alert').textContent).toBe('Service unavailable'); expect(within(panel()).getByText('resolved')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toBe('Service unavailable'); expect(within(panel()).getByText('Resolved',{selector:'strong'})).toBeTruthy();
   client.analyzeIncident.mockRejectedValueOnce(Object.assign(Error('Conflict'),{code:'conflict'}));
   fireEvent.click(button('Re-analyze')); expect(await screen.findByText('Analysis is already running')).toBeTruthy();
   expect(client.getIncident).toHaveBeenCalledTimes(2);
 });
 
-test('M43 renders related incidents and recurrence safely and hides empty history',()=>{
+test('M43 renders related incidents and recurrence safely and explains empty history',()=>{
   const row = {incidentId:'old',title:'<img src=x onerror=alert(1)>',status:'resolved',similarity:.91,
     sameFingerprint:true,eventCount:5,resolutionNote:'Refresh cache',fixCommitSha:'abcd123'};
   const view = render(<DetailPanel incident={detail(incident(),{similar:[row],regressionOf:'old'})}/>);
   const memory = within(screen.getByRole('region',{name:'Similar past incidents'}));
-  for (const value of [row.title,'Seen before','This error came back after incident #old was resolved.',
-    'resolved, 91% similarity, 5 events',row.resolutionNote,row.fixCommitSha]) expect(memory.getByText(value)).toBeTruthy();
+  for (const value of [row.title,'Matched the same error in the same function.',
+    'Resolved, 5 events',row.resolutionNote,row.fixCommitSha]) expect(memory.getByText(value)).toBeTruthy();
+  expect(screen.getByText('This error came back after “'+row.title+'” was resolved.')).toBeTruthy();
   expect(document.querySelector('img')).toBeNull();
   view.rerender(<DetailPanel incident={detail(incident(),{similar:[]})}/>);
-  expect(screen.queryByText('Similar past incidents')).toBeNull();
+  expect(screen.getByText('No similar past incidents in this project.')).toBeTruthy();
 });
 test('M44 validate optional fix details, refetch on success and show resolution failures',async()=>{
   const {client} = setup([incident()]); list(); await pick('Payment failed'); await screen.findByRole('complementary');
@@ -193,7 +195,8 @@ test('U13 hostile strings stay inert across the sidebar, list, detail and banner
   await screen.findByRole('complementary');
   client.analyzeIncident.mockRejectedValueOnce(Error(message));fireEvent.click(button('Re-analyze'));
   await screen.findByRole('alert');
-  for(const selector of ['.rail','.incident-list','.detail','.notice'])
+  expect(screen.getByRole('alert').closest('.notice').textContent).toContain(message);
+  for(const selector of ['.rail','.incident-list','.detail'])
     expect(document.querySelector(selector).textContent).toContain(message);
   expect(document.querySelector('img')).toBeNull();
 });

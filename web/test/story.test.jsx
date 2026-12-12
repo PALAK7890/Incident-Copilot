@@ -1,0 +1,88 @@
+import React from 'react';
+import {render,screen,within} from '@testing-library/react';
+import {test,expect,vi} from 'vitest';
+import userEvent from '@testing-library/user-event';
+import {DetailPanel} from '../src/components/DetailPanel';
+import {strengthHelp} from '../src/lib/plain';
+import {detail,incident,suspect} from './fixtures';
+import {checks,searches,reviews,internal,now} from './plain-cases';
+
+const event={id:'event',message:'Order missing',createdAt:'2026-01-01T00:01:15Z',
+  environment:'staging',release:'a41f9c2',stackTrace:'TypeError: Order missing\n at query (node_modules/db.js:2:3)\n at read (src/orders.js:4:2)\n at node:jobs:5:8',
+  frames:[{functionName:'read',file:'src/orders.js',line:4,column:2}]};
+const panel=fields=><DetailPanel label="Orders" now={now} incident={detail(incident(),{
+  githubRepo:'owner/orders',latestEvent:event,...fields})}/>;
+const region=name=>within(screen.getByRole('region',{name}));
+const button=name=>screen.getByRole('button',{name});
+test('C13 detail sections follow the incident investigation',()=>{
+  const {container}=render(panel());
+  expect([...container.querySelectorAll('section > h3, summary')].map(h=>h.textContent)).toEqual([
+    'What happened','Where it happened','Most likely cause','Similar past incidents','Actions','More details']);
+});
+test('C14 a long event expands after 200 characters, with exact and relative dates',async()=>{
+  const user=userEvent.setup(),message='b'.repeat(200)+' suffix';
+  render(panel({latestEvent:{...event,message},lastSeen:event.createdAt,eventCount:57}));
+  const story=screen.getByRole('region',{name:'What happened'});
+  expect(story.textContent).toContain('TypeError in Orders: '+'b'.repeat(200)+'…');
+  expect(story.textContent).not.toContain('suffix');
+  expect(story.textContent).toContain('57 events over 1 minute. First seen 2 minutes ago and last seen just now.');
+  expect([...story.querySelectorAll('time')].map(t=>t.title)).toEqual([incident().firstSeen,event.createdAt]);
+  await user.click(button('Show full message'));expect(story.textContent).toContain(message);
+});
+test('C15 application frames come first, with reported facts and keyboard library disclosure',async()=>{
+  const user=userEvent.setup(), view=render(panel());
+  const where=region('Where it happened');
+  for(const term of ['read in src/orders.js at line 4','Orders','staging','a41f9c2','Failed here'])
+    expect(where.getByText(term)).toBeTruthy();
+  expect(where.queryByText('query')).toBeNull();
+  const toggle=button('Show 2 library frames'); toggle.focus(); await user.keyboard('{Enter}');
+  expect(where.getByText('query')).toBeTruthy();expect(where.getByText(/node:jobs/)).toBeTruthy();
+  await user.keyboard(' ');expect(where.queryByText('query')).toBeNull();
+  view.rerender(panel({latestEvent:{...event,environment:null,release:null}}));
+  expect(where.getAllByText('not reported')).toHaveLength(2);
+});
+test('C16 only app locations with a pinned release and repository become links',async()=>{
+  const user=userEvent.setup(),view=render(panel());
+  await user.click(button('Show 2 library frames'));
+  const link=screen.getByRole('link');
+  expect(link.href).toBe('https://github.com/owner/orders/blob/a41f9c2/src/orders.js#L4');
+  expect(link.rel).toBe('noopener noreferrer');expect(link.target).toBe('_blank');
+  view.rerender(panel({latestEvent:{...event,release:'v1.2.0'}}));expect(screen.queryByRole('link')).toBeNull();
+  view.rerender(panel({githubRepo:null}));expect(screen.queryByRole('link')).toBeNull();
+});
+test('C18 clipboard copies the raw stack and has a manual fallback',async()=>{
+  const user=userEvent.setup(),writeText=vi.spyOn(navigator.clipboard,'writeText').mockResolvedValue();
+  render(panel());await user.click(button('Copy stack'));
+  expect(writeText).toHaveBeenCalledWith(event.stackTrace);
+  expect(screen.getByText('Copied').getAttribute('aria-live')).toBe('polite');
+  const original=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+  try {
+    Object.defineProperty(navigator,'clipboard',{value:undefined,configurable:true});
+    await user.click(button('Copy stack'));
+    expect(screen.getByText(/Clipboard unavailable/)).toBeTruthy();
+    expect(document.querySelector('pre').textContent).toBe(event.stackTrace);
+  } finally {Object.defineProperty(navigator,'clipboard',original);}
+});
+test('C19 only the top match leads, with click and keyboard explanations',async()=>{
+  const user=userEvent.setup();
+  render(panel({suspects:[suspect(2,{message:'Second edit'}),suspect(1,{nomination:'stack_match'})]}));
+  const cause=region('Most likely cause');
+  for(const value of ['Changed the failing code','aaaaaaa','80% match'])expect(cause.getByText(value)).toBeTruthy();
+  expect(cause.queryByText(/Second edit/)).toBeNull();
+  expect(screen.getByText(/Second edit/).closest('details').open).toBe(false);
+  await user.click(cause.getByRole('button',{name:'About this match'}));
+  expect(cause.getByText(strengthHelp)).toBeTruthy();
+  await user.keyboard('{Enter}');expect(cause.queryByText(strengthHelp)).toBeNull();
+  await user.keyboard(' ');expect(cause.getByText(strengthHelp)).toBeTruthy();
+});
+test('C20 every loading and empty branch explains itself in the correct section',()=>{
+  const view=render(panel());
+  for(const [cases,section] of [[checks,'Most likely cause'],[reviews,'Most likely cause'],[searches,'Similar past incidents']]){
+    for(const [fields,text] of cases){
+      view.rerender(panel({...fields,suspects:cases===reviews?[suspect()]:[]}));
+      const message=region(section).getByText(text);
+      if(cases===checks)expect(message.closest('.notice')).toBeTruthy();
+      expect(message.textContent).not.toMatch(internal);
+    }
+  }
+});

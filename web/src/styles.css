@@ -141,3 +141,31 @@ meter::-moz-meter-bar { background: var(--ink); }
   .incident-list strong { grid-column: 1 / -1; }
   .panel-body { padding: .75rem; }
 }
+
+/* Reading order and stack details */
+.detail-wrap, .detail section, .detail dl, .detail li { min-width: 0; overflow-wrap: anywhere; }
+.panel-body .error-title { margin-top: 0; }
+.incident-status { display: flex; gap: .85rem; margin-bottom: .9rem; }
+.detail section { border-top: var(--rule); padding-bottom: .9rem; }
+.detail p + p, .detail p + button, .detail button + p { margin-top: .5rem; }
+.detail .notice { margin: .6rem 0; }
+.detail .notice .astryx-banner-title { line-height: 1.45; }
+.detail .location { font-size: 1.12rem; font-weight: 700; }
+.metadata { margin-block: .7rem; font-size: .9rem; }
+.metadata dt { flex: none; }
+.metadata dd, .project-list li > div { min-width: 0; }
+.detail code { font-size: .87em; }
+.stack { list-style: none; padding: 0; margin: .7rem 0; border-bottom: var(--rule); }
+.stack li { padding: .65rem .5rem; border-top: var(--rule); display: grid; gap: .2rem; }
+.stack .failure-site, .recurrence { background: var(--butter); padding: .65rem; }
+.failure-site strong { font-size: .85rem; }
+.stack a { text-underline-offset: .2em; }
+.copy-action { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.copy-action pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.detail .suspects li { padding: .7rem 0; }
+.detail .suspects h4 { margin-block: .35rem; }
+.detail .match { align-items: center; flex-wrap: wrap; margin: .65rem 0; }
+.match button, .copy-action button { font-size: .9rem; }
+.review { font-size: .92rem; }
+.more { border-top: var(--border); }
+.more summary { padding: .85rem .25rem; font-weight: 700; cursor: pointer; }

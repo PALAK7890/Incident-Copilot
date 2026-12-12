@@ -23,7 +23,7 @@ test('P37 resolved incidents generate on demand and poll until draft, failure or
   const open=view(api,null,'open'); expect(screen.queryByRole('region',{name:'Postmortem'})).toBeNull(); open.unmount();
   const done=view(api,null); expect(api.getDraft).not.toHaveBeenCalled();
   await act(async()=>click('Generate draft')); expect(api.generateDraft).toHaveBeenCalledWith('id',false);
-  expect(screen.getByText(/generation pending/)).toBeTruthy();
+  expect(screen.getByText('Waiting to start the draft.')).toBeTruthy();
   const advance=ms=>act(async()=>vi.advanceTimersByTimeAsync(ms));
   await advance(2999); expect(api.getDraft).not.toHaveBeenCalled(); await advance(1);
   expect(screen.getByLabelText('Summary').value).toBe('First summary');
