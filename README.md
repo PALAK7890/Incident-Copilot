@@ -59,9 +59,15 @@ flowchart LR
 
 ## Security model
 
-Each project authenticates with a bearer key. The database stores its SHA-256 hash, and incident queries are scoped to the authenticated project. The SDK and backend redact recognized credential patterns from event data. Prompts place incident text and repository content inside escaped `<untrusted>` blocks. The backend validates model output before storing it.
+Each project authenticates with a bearer key. The database stores its SHA-256 hash, and the API scopes incident access to the authenticated project. The SDK and backend redact recognized credential patterns from event data. Prompts place incident text and repository content inside escaped `<untrusted>` blocks. The backend validates model output before storing it.
 
 Exact origins in `CORS_ORIGINS` can call the API from browsers. The dashboard keeps project keys in the tab's `sessionStorage` and sends them to the API endpoint entered for that connection. Use HTTPS for hosted endpoints. Keep provider and GitHub credentials in the private backend environment. Per-IP limits protect authentication and traffic. Per-project limits protect the API and event ingestion. Daily ingestion quotas are shared through PostgreSQL.
+
+## Tenant isolation
+
+The API takes the project ID from the authenticated key. Event grouping and retention of incoming samples, incident lists and details, resolution, analysis requests, similar-incident searches, postmortem reads and writes, exports and issue creation all use that project scope. A foreign incident ID returns 404. The demo seeder targets one selected project.
+
+Worker leases and scheduled retention intentionally span projects. Analysis, ranking, embedding and draft workers use the claimed incident ID and lease to publish results. Child records such as suspects inherit the incident's ownership. Retrieval and daily budgets use the incident's project.
 
 ## Cost controls
 
