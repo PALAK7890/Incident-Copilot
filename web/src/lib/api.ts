@@ -75,8 +75,10 @@ function isDetail(v: unknown): v is IncidentDetail {
       v.resolutionNote, v.fixCommitSha, v.resolvedAt].every(nullableText)
     && [v.githubRepo, v.postmortemStatus].every(nullableText)
     && (v.similar === undefined || Array.isArray(v.similar) && v.similar.every(isSimilar))
-    && (event == null || record(event) && string(event.id) && string(event.message)
-      && string(event.stackTrace) && string(event.createdAt) && Array.isArray(event.frames));
+    && (event === null || record(event) && string(event.id) && string(event.message)
+      && string(event.stackTrace) && string(event.createdAt) && Array.isArray(event.frames)
+      && (event.release === null || string(event.release))
+      && (event.environment === null || string(event.environment)));
 }
 function checked<T>(v: unknown, guard: (data: unknown) => data is T) {
   if (!guard(v)) throw new ApiError('bad_response');

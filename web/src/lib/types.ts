@@ -64,7 +64,15 @@ export interface IncidentDetail extends Incident {
   llmRootCause: string | null;
   llmError: string | null;
   rankedAt: string | null;
-  latestEvent: {id: string; message: string; stackTrace: string; createdAt: string; frames: unknown[]; release?: string | null; environment?: string | null} | null;
+  latestEvent: {
+    id: string;
+    message: string;
+    stackTrace: string;
+    createdAt: string;
+    frames: unknown[];
+    release: string | null;
+    environment: string | null;
+  } | null;
 }
 export interface Connection { id: string; label: string; endpoint: string; apiKey: string }
 interface Island { id: string; label: string; incidents: Incident[] }

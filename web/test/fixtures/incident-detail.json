@@ -1,0 +1,43 @@
+{
+  "id": "8ed9cf53-0a96-4583-ab21-fa70a4870eb8",
+  "fingerprint": "1f06926e65e0cdf5210f64f11561a542219135101b50dc101a95decf07c26fbe",
+  "message": "Error: Project ID does not exist.",
+  "status": "open",
+  "firstSeen": "2026-12-12T17:37:36.034Z",
+  "lastSeen": "2026-12-12T17:37:36.034Z",
+  "eventCount": 1,
+  "postmortemStatus": null,
+  "githubRepo": "PALAK7890/Incident-Copilot",
+  "analysisStatus": "pending",
+  "analysisError": null,
+  "analyzedAt": null,
+  "llmStatus": "pending",
+  "llmError": null,
+  "llmSummary": null,
+  "llmRootCause": null,
+  "rankedAt": null,
+  "embeddingStatus": "pending",
+  "embeddingError": null,
+  "resolutionNote": null,
+  "fixCommitSha": null,
+  "resolvedAt": null,
+  "suspects": [],
+  "latestEvent": {
+    "id": "03be6d03-21d7-4b8c-acc4-aadf2da13ea6",
+    "message": "Error: Project ID does not exist.",
+    "stackTrace": "Error: Project ID does not exist.\n    at chooseProject (/srv/src/demo/seed.ts:14:21)\n    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)",
+    "frames": [
+      {
+        "file": "src/demo/seed.ts",
+        "line": 14,
+        "column": 21,
+        "functionName": "chooseProject"
+      }
+    ],
+    "createdAt": "2026-12-12T23:07:36.036107+05:30",
+    "release": "c5755fd",
+    "environment": "local"
+  },
+  "similar": [],
+  "regressionOf": null
+}

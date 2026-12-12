@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import {test,expect,vi} from 'vitest';
 import {App} from '../src/components/App';
 import {addConnection} from '../src/lib/connections';
-import {connection,detail,incident,suspect} from './fixtures';
+import {createApiClient} from '../src/lib/api';
+import {connection,detail,incident,recordedDetail,suspect} from './fixtures';
 import {internal} from './plain-cases';
 
 vi.mock('../src/scene/createWorld',()=>({createWorld:()=>({
@@ -15,8 +16,8 @@ const css=readFileSync('src/styles.css','utf8');
 const hostile='<img src=x onerror=alert(1)>';
 function populated(text=hostile) {
   const row=incident('one',{message:text,eventCount:212});
-  const facts=detail(row,{githubRepo:'owner/project',embeddingStatus:'done',llmStatus:'done',
-    latestEvent:{message:text,stackTrace:'TypeError: example\n at task (node_modules/job.js:1:1)',release:'abcd123',
+  const facts=detail(row,{githubRepo:recordedDetail.githubRepo,embeddingStatus:'done',llmStatus:'done',
+    latestEvent:{...recordedDetail.latestEvent,message:text,
       frames:[{file:'src/'+text,functionName:text,line:1,column:3}]},
     suspects:[suspect(1,{nomination:'stack_match',message:text,htmlUrl:'javascript:alert(1)'}),
       suspect(2,{nomination:'risk_file',htmlUrl:'data:text/html,test'})],
@@ -68,9 +69,14 @@ test('C25 first run and connected empty projects provide copyable, key-free SDK 
   expect(screen.getByText('No incidents to show yet.')).toBeTruthy();
 });
 test('C26 the repository comes from the API without storing any extra connection field',async()=>{
-  populated('Read order');await select();
-  expect(screen.getByRole('link').href).toMatch(/^https:\/\/github.com\/owner\/project\/blob\//);
-  expect(JSON.stringify(sessionStorage)).not.toContain('owner/project');
+  addConnection(connection);
+  const client=createApiClient({...connection,fetch:async url=>Response.json(url.endsWith('/'+recordedDetail.id)
+    ? recordedDetail : {incidents:[incident(recordedDetail.id,{message:recordedDetail.message})]})});
+  render(<App makeClient={()=>client}/>);await select();
+  expect(screen.getByRole('link').href).toBe('https://github.com/PALAK7890/Incident-Copilot/blob/c5755fd/src/demo/seed.ts#L14');
+  expect(screen.getByText(recordedDetail.latestEvent.environment)).toBeTruthy();
+  expect(screen.getByText(recordedDetail.latestEvent.release)).toBeTruthy();
+  expect(JSON.stringify(sessionStorage)).not.toContain(recordedDetail.githubRepo);
   expect(localStorage.length).toBe(0);
   expect(document.body.textContent).not.toContain(connection.apiKey);
 });

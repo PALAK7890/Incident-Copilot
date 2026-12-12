@@ -29,8 +29,6 @@ export function IncidentStory({incident, label, now}) {
   const message = raw.startsWith(type + ': ') ? raw.slice(type.length + 2) : raw;
   const frames = eventFrames(event);
   const app = frames.filter(f => f.inApp), external = frames.filter(f => !f.inApp);
-  const release = typeof event?.release === 'string' && event.release;
-  const environment = typeof event?.environment === 'string' && event.environment;
   const earlier = incident.similar?.find(row => row.incidentId === regressionOf);
   return <>
     <section aria-label="What happened">
@@ -46,12 +44,12 @@ export function IncidentStory({incident, label, now}) {
       <p className="location">{whereSummary(frames)}</p>
       <dl className="metadata">
         <div><dt>Project</dt><dd>{label}</dd></div>
-        <div><dt>Environment</dt><dd>{environment || 'not reported'}</dd></div>
-        <div><dt>Release</dt><dd><code>{release || 'not reported'}</code></dd></div>
+        <div><dt>Environment</dt><dd>{event?.environment || 'not reported'}</dd></div>
+        <div><dt>Release</dt><dd><code>{event?.release || 'not reported'}</code></dd></div>
         <div><dt>Latest event</dt><dd><When iso={event?.createdAt} now={now}/></dd></div>
       </dl>
       {app.length > 0 && <ol className="stack">{app.map((f,index) =>
-        <StackRow key={index} frame={f} first={!index} repo={githubRepo} release={release}/>)}</ol>}
+        <StackRow key={index} frame={f} first={!index} repo={githubRepo} release={event.release}/>)}</ol>}
       {external.length > 0 && <button aria-expanded={libraries} onClick={() => setLibraries(!libraries)}>
         {libraries ? 'Hide' : 'Show'} {external.length} library {external.length === 1 ? 'frame' : 'frames'}</button>}
       {libraries && !!external.length && <ol className="stack">{external.map((f,i) => <StackRow key={i} frame={f}/>)}</ol>}

@@ -4,14 +4,12 @@ import {test,expect,vi} from 'vitest';
 import userEvent from '@testing-library/user-event';
 import {DetailPanel} from '../src/components/DetailPanel';
 import {strengthHelp} from '../src/lib/plain';
-import {detail,incident,suspect} from './fixtures';
+import {detail,incident,recordedDetail,suspect} from './fixtures';
 import {checks,searches,reviews,internal,now} from './plain-cases';
 
-const event={id:'event',message:'Order missing',createdAt:'2026-01-01T00:01:15Z',
-  environment:'staging',release:'a41f9c2',stackTrace:'TypeError: Order missing\n at query (node_modules/db.js:2:3)\n at read (src/orders.js:4:2)\n at node:jobs:5:8',
-  frames:[{functionName:'read',file:'src/orders.js',line:4,column:2}]};
+const {latestEvent:event,githubRepo}=recordedDetail;
 const panel=fields=><DetailPanel label="Orders" now={now} incident={detail(incident(),{
-  githubRepo:'owner/orders',latestEvent:event,...fields})}/>;
+  githubRepo,latestEvent:event,...fields})}/>;
 const region=name=>within(screen.getByRole('region',{name}));
 const button=name=>screen.getByRole('button',{name});
 test('C13 detail sections follow the incident investigation',()=>{
@@ -21,31 +19,33 @@ test('C13 detail sections follow the incident investigation',()=>{
 });
 test('C14 a long event expands after 200 characters, with exact and relative dates',async()=>{
   const user=userEvent.setup(),message='b'.repeat(200)+' suffix';
-  render(panel({latestEvent:{...event,message},lastSeen:event.createdAt,eventCount:57}));
+  const createdAt='2026-01-01T00:01:15Z';
+  render(panel({latestEvent:{...event,message,createdAt,stackTrace:'TypeError: '+message},lastSeen:createdAt,eventCount:57}));
   const story=screen.getByRole('region',{name:'What happened'});
   expect(story.textContent).toContain('TypeError in Orders: '+'b'.repeat(200)+'…');
   expect(story.textContent).not.toContain('suffix');
   expect(story.textContent).toContain('57 events over 1 minute. First seen 2 minutes ago and last seen just now.');
-  expect([...story.querySelectorAll('time')].map(t=>t.title)).toEqual([incident().firstSeen,event.createdAt]);
+  expect([...story.querySelectorAll('time')].map(t=>t.title)).toEqual([incident().firstSeen,createdAt]);
   await user.click(button('Show full message'));expect(story.textContent).toContain(message);
 });
 test('C15 application frames come first, with reported facts and keyboard library disclosure',async()=>{
-  const user=userEvent.setup(), view=render(panel());
+  const stackTrace=event.stackTrace+'\n at query (node_modules/db.js:2:3)';
+  const user=userEvent.setup(), view=render(panel({latestEvent:{...event,stackTrace}}));
   const where=region('Where it happened');
-  for(const term of ['read in src/orders.js at line 4','Orders','staging','a41f9c2','Failed here'])
+  for(const term of ['chooseProject in src/demo/seed.ts at line 14','Orders',event.environment,event.release,'Failed here'])
     expect(where.getByText(term)).toBeTruthy();
   expect(where.queryByText('query')).toBeNull();
   const toggle=button('Show 2 library frames'); toggle.focus(); await user.keyboard('{Enter}');
-  expect(where.getByText('query')).toBeTruthy();expect(where.getByText(/node:jobs/)).toBeTruthy();
+  expect(where.getByText('query')).toBeTruthy();expect(where.getByText(/node:internal/)).toBeTruthy();
   await user.keyboard(' ');expect(where.queryByText('query')).toBeNull();
   view.rerender(panel({latestEvent:{...event,environment:null,release:null}}));
   expect(where.getAllByText('not reported')).toHaveLength(2);
 });
 test('C16 only app locations with a pinned release and repository become links',async()=>{
-  const user=userEvent.setup(),view=render(panel());
-  await user.click(button('Show 2 library frames'));
+  const user=userEvent.setup(),view=render(<DetailPanel label="Incident Copilot" now={now} incident={recordedDetail}/>);
+  await user.click(button('Show 1 library frame'));
   const link=screen.getByRole('link');
-  expect(link.href).toBe('https://github.com/owner/orders/blob/a41f9c2/src/orders.js#L4');
+  expect(link.href).toBe('https://github.com/PALAK7890/Incident-Copilot/blob/c5755fd/src/demo/seed.ts#L14');
   expect(link.rel).toBe('noopener noreferrer');expect(link.target).toBe('_blank');
   view.rerender(panel({latestEvent:{...event,release:'v1.2.0'}}));expect(screen.queryByRole('link')).toBeNull();
   view.rerender(panel({githubRepo:null}));expect(screen.queryByRole('link')).toBeNull();

@@ -1,6 +1,6 @@
 import {test,expect,vi} from 'vitest';
 import {createApiClient,normalizeEndpoint} from '../src/lib/api';
-import {connection,incident,suspect,detail} from './fixtures';
+import {connection,incident,suspect,detail,recordedDetail} from './fixtures';
 const client = fetch => createApiClient({...connection,fetch});
 const response = (data,status=200) => Response.json(data,{status});
 test('W18 list uses the authenticated GET contract',async()=>{
@@ -26,6 +26,21 @@ test('W19 offset pages exhaust on an empty page and stop at the cap',async()=>{
 test('W20 detail retains the server evidence, scores, optional nomination and llm fields',async()=>{
   const item=detail(incident(),{suspects:[suspect(1,{nomination:'risk_file',evidence:[{reason:'dependency_manifest',files:['package.json']}],finalScore:.91,llmConfidence:.8})]});
   expect(await client(async()=>response(item)).getIncident(item.id)).toEqual(item);
+});
+test('incident detail keeps release and environment from the latest event, including nulls',async()=>{
+  const read=event=>client(async()=>response({...recordedDetail,latestEvent:event})).getIncident(recordedDetail.id);
+  expect(await read(recordedDetail.latestEvent)).toEqual(recordedDetail);
+  for(const field of ['release','environment']){
+    const event={...recordedDetail.latestEvent,[field]:null};
+    expect((await read(event)).latestEvent).toEqual(event);
+  }
+});
+test('incident detail rejects missing or malformed deployment fields',async()=>{
+  for(const field of ['release','environment'])for(const value of [undefined,1,{},[]]){
+    const latestEvent={...recordedDetail.latestEvent,[field]:value};
+    const api=client(async()=>response({...recordedDetail,latestEvent}));
+    await expect(api.getIncident(recordedDetail.id)).rejects.toMatchObject({code:'bad_response'});
+  }
 });
 test('W21 HTTP and network failures expose safe categorized errors',async()=>{
   for(const [status,code] of [[401,'unauthorized'],[404,'not_found'],[429,'rate_limited'],[503,'server'],[0,'network']]){
