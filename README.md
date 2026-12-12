@@ -4,7 +4,7 @@ Incident Copilot helps an on-call engineer answer three questions about a Node.j
 
 ## Quickstart
 
-Use Node.js 22.22.2 or a later supported release and Docker Compose. Run these commands from the repository root:
+Node.js 22 is required for this quickstart. Use 22.22.2 or a later 22.x release and Docker Compose. Run these commands from the repository root:
 
 ```sh
 [ -f .env ] || cp .env.example .env
