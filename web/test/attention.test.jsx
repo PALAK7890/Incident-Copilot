@@ -22,9 +22,12 @@ const summary=()=>within(screen.getByRole('region',{name:'Needs attention'}));
 test('C22 select the top three with Enter or Space and synchronize every surface',async()=>{
   const user=userEvent.setup();
   const rows=[9,200,550,20].map(n=>incident(String(n),{message:'Case '+n,eventCount:n}));
+  rows[0].status='investigating';
   const {project,scene}=setup(rows);
   await screen.findByRole('region',{name:'Needs attention'});
   expect(summary().getByText('4 unresolved incidents, 2 urgent.')).toBeTruthy();
+  expect(screen.getByText('Being investigated').nextElementSibling.textContent).toBe('1');
+  expect(screen.getByText('Open').nextElementSibling.textContent).toBe('3');
   const buttons=summary().getAllByRole('button');
   expect(buttons.map(b=>b.title)).toEqual(['Case 550','Case 200','Case 20']);
   for(const [index,press] of [[0,'{Enter}'],[1,' ']]){

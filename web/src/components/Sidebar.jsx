@@ -30,10 +30,14 @@ export function Sidebar({islands, active, onFilter, selected, onSelect, view, on
       </section>
       {view === 'list' && attention && <Attention {...attention} sidebar selected={selected}
         onSelect={value => closeMenu(() => onSelect(value))}/>}
-      <section><h2>Projects</h2>{islands.map(project => <React.Fragment key={project.id}>
+      <section><h2>Projects</h2>
+        {!islands.length && <p>No projects connected.</p>}
+        {islands.map(project => <React.Fragment key={project.id}>
         <button aria-expanded={expanded === project.id} onClick={() => setExpanded(expanded === project.id ? null : project.id)}>
           <span>{project.label}</span><span className="count">{project.incidents.filter(i => i.status !== 'resolved').length}</span>
         </button>{expanded === project.id && <div className="nav-incidents">
+          {!project.incidents.length ? <p>No incidents to show yet.</p> :
+            !project.incidents.some(i => active.has(priorityFilter(i))) && <p>No incidents match the visible priorities.</p>}
           {project.incidents.filter(i => active.has(priorityFilter(i))).map(i => <button key={i.id}
             aria-pressed={selected?.projectId === project.id && selected?.id === i.id}
             onClick={() => closeMenu(() => onSelect({projectId: project.id, id: i.id}))}>{i.message}</button>)}</div>}

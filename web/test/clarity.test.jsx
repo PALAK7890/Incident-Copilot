@@ -50,7 +50,11 @@ test('C25 first run and connected empty projects provide copyable, key-free SDK 
   const user=userEvent.setup(),copy=vi.spyOn(navigator.clipboard,'writeText').mockResolvedValue();
   const empty=render(<App/>);
   expect(document.querySelectorAll('.getting-started ol li')).toHaveLength(3);
-  await user.click(screen.getByRole('button',{name:'Copy snippet'}));
+  expect(screen.getByText('No projects connected.')).toBeTruthy();
+  const code=screen.getByLabelText('Node.js test error');
+  code.focus();await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole('button',{name:'Copy snippet'}));
+  await user.keyboard('{Enter}');
   expect(copy).toHaveBeenCalledWith(expect.stringContaining('await captureException('));
   empty.unmount();addConnection(connection);
   render(<App makeClient={()=>({fetchAllIncidents:async()=>[]})}/>);
@@ -60,6 +64,8 @@ test('C25 first run and connected empty projects provide copyable, key-free SDK 
   expect(snippet.textContent).toContain('incident-copilot-sdk');
   await user.click(screen.getByRole('button',{name:'Copy snippet'}));
   expect(copy).toHaveBeenLastCalledWith(snippet.textContent);
+  await user.click(screen.getByRole('button',{name:/Payments\s*0/}));
+  expect(screen.getByText('No incidents to show yet.')).toBeTruthy();
 });
 test('C26 the repository comes from the API without storing any extra connection field',async()=>{
   populated('Read order');await select();

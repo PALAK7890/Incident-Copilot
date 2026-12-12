@@ -152,7 +152,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
             <WorldView hidden={first || view !== 'world' || empty.length === islands.length} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
               onUnavailable={() => { setUnavailable(true); setView('list'); }}/>
             {first ? <div className="start-guide"><GettingStarted first/></div> : view === 'list' ?
-              <IncidentList attention={attention} projects={projects} islands={islands} selected={selected} active={active} onSelect={choose}/> :
+              <IncidentList attention={attention} projects={projects} islands={islands} selected={selected} active={active} onSelect={choose} compact={compact}/> :
               <>
                 {loading.length > 0 && <div className="empty-world">Loading incidents for {loading.map(p=>p.label).join(', ')}…</div>}
                 {!!empty.length && <div className={empty.length === islands.length ? 'start-guide' : 'island-note'}>
