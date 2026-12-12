@@ -25,8 +25,16 @@ function newIsland(label: string) {
   return {group, base, sprite, label, towers: new Map<string, ReturnType<typeof newTower>>()};
 }
 
+function webGLRenderer() {
+  const canvas = document.createElement('canvas');
+  // Three logs an error when it cannot create a context. Reuse the probe on success.
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: false });
+  if (!context) throw new Error('WebGL 2 unavailable');
+  return new T.WebGLRenderer({ canvas, context });
+}
+
 export function createWorld(container: HTMLElement, options: Options) {
-  const renderer = options.createRenderer?.() ?? new T.WebGLRenderer({antialias: true, alpha: false});
+  const renderer = options.createRenderer?.() ?? webGLRenderer();
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
   container.append(canvas);

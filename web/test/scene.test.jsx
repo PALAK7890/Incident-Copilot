@@ -81,3 +81,15 @@ test('U19 polling changes the roof and color without replacing the tower body',(
   }
   view.unmount();
 });
+
+test('missing WebGL 2 falls back without renderer errors or a mounted canvas', () => {
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const errors = vi.spyOn(console, 'error');
+  const unavailable = vi.fn();
+  const {container} = render(<WorldView model={{islands: []}} active={new Set(priorities)}
+    onSelect={vi.fn()} onUnavailable={unavailable}/>);
+  expect(context).toHaveBeenCalledExactlyOnceWith('webgl2', {antialias: true, alpha: false});
+  expect(unavailable).toHaveBeenCalledOnce();
+  expect(errors).not.toHaveBeenCalled();
+  expect(container.querySelector('canvas')).toBeNull();
+});
