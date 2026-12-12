@@ -20,7 +20,9 @@ test('D1 valid production settings start without configuration warnings', () => 
   assert.equal(check({ DATABASE_URL: 'postgres://localhost/incident', PORT: undefined }).ok, true);
 });
 test('D2 production requires a postgres connection string', () => {
-  for (const value of [undefined, '', 'mysql://localhost/incident'])
+  assert.ok(check({ DATABASE_URL: 'postgresql://localhost:5432/incident?sslmode=disable' }).ok);
+  for (const value of [undefined, '', 'mysql://localhost/incident', 'postgres://[', 'postgres://',
+    'postgresql://localhost:65536/db', 'postgres://bad host/db'])
     assert.deepEqual(check({ DATABASE_URL: value }).errors, ['DATABASE_URL']);
 });
 test('D3 port must be an integer in the TCP port range', () => {

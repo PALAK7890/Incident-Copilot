@@ -3,6 +3,13 @@ import { productionNumericErrors, validPort } from './numeric.js';
 import { httpBase, httpModel } from '../memory/embeddingClient.js';
 import { keyMatchesProvider, parseProvider, providers } from './provider.js';
 
+function postgresUrl(input: string) {
+  try {
+    const url = new URL(input);
+    return ['postgres:', 'postgresql:'].includes(url.protocol) && !!url.hostname && !/\s/.test(input);
+  } catch { return false; }
+}
+
 function exactOrigin(input: string) {
   try {
     const url = new URL(input);
@@ -14,7 +21,7 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
   const errors: string[] = [];
   if (env.NODE_ENV !== 'production') return { ok: true, errors };
 
-  if (!/^postgres(?:ql)?:\/\//.test(env.DATABASE_URL ?? '')) errors.push('DATABASE_URL');
+  if (!postgresUrl(env.DATABASE_URL ?? '')) errors.push('DATABASE_URL');
   if (env.PORT !== undefined && !validPort(env.PORT)) errors.push('PORT');
   if (!(env.CORS_ORIGINS ?? '').split(',').every(origin => exactOrigin(origin.trim()))) errors.push('CORS_ORIGINS');
   errors.push(...productionNumericErrors(env));
