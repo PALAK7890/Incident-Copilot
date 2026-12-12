@@ -8,7 +8,7 @@ export function mrr(ranks: Ranks) {
 export function falsePositiveRate(flags: readonly boolean[]) {
   return flags.length ? flags.filter(Boolean).length / flags.length : 0;
 }
-export interface SweepRow { threshold: number; recallAt3: number; falsePositiveRate: number }
+interface SweepRow { threshold: number; recallAt3: number; falsePositiveRate: number }
 export function pickThreshold(sweep: SweepRow[]) {
   if (!sweep.length) throw new Error('empty_sweep');
   const eligible = sweep.filter(r => r.falsePositiveRate <= 0.15);

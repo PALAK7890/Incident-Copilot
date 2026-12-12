@@ -8,7 +8,7 @@ export interface Incident {
   lastSeen: string;
   eventCount: number;
 }
-export interface Evidence {
+interface Evidence {
   frameIndex: number;
   function: string;
   file: string;
@@ -67,6 +67,6 @@ export interface IncidentDetail extends Incident {
   latestEvent: {id: string; message: string; stackTrace: string; createdAt: string; frames: unknown[]} | null;
 }
 export interface Connection { id: string; label: string; endpoint: string; apiKey: string }
-export interface Island { id: string; label: string; incidents: Incident[] }
+interface Island { id: string; label: string; incidents: Incident[] }
 export interface Selection { projectId: string; id: string }
 export interface WorldModel { islands: Island[]; detail: IncidentDetail | null; selection: Selection | null }

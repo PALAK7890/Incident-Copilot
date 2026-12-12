@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 
-export interface RetentionDeps {
+interface RetentionDeps {
   db: Pick<Pool, 'query'>;
   days: number;
   clock?: () => Date;

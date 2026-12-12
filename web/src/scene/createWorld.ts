@@ -8,7 +8,7 @@ import {tokens, priorityColors} from '../styles/tokens';
 import { orbit } from './orbit';
 
 type Renderer = Pick<T.WebGLRenderer, 'domElement' | 'setPixelRatio' | 'setSize' | 'render' | 'dispose'> & Partial<Pick<T.WebGLRenderer, 'shadowMap'>>;
-export type Hover = { title: string; count: number; priority: PriorityFilter; x: number; y: number } | null;
+type Hover = { title: string; count: number; priority: PriorityFilter; x: number; y: number } | null;
 type Options = {reducedMotion: boolean; createRenderer?: () => Renderer; onHover?: (hit: Hover) => void};
 
 function newTower() {

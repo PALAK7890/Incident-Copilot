@@ -1,7 +1,7 @@
 import type { Incident } from './types';
 
-export const MID_THRESHOLD = 20;
-export const URGENT_THRESHOLD = 200;
+const MID_THRESHOLD = 20;
+const URGENT_THRESHOLD = 200;
 export const priorities = ['urgent', 'mid', 'easy', 'resolved'] as const;
 export type PriorityFilter = typeof priorities[number];
 
