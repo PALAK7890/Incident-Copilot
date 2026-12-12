@@ -206,3 +206,27 @@ meter::-moz-meter-bar { background: var(--ink); }
   .incident-list .attention-title strong { font-size: 1rem; }
   .incident-list .attention-head h3 { font-size: 1.35rem; }
 }
+
+.start-guide { height: 100%; overflow: auto; padding: clamp(1rem,3vw,3rem); overflow-wrap: anywhere; }
+.getting-started { max-width: 40rem; overflow-wrap: anywhere; }
+.start-guide h3 { font-size: clamp(1.35rem,2.6vw,2.15rem); margin-bottom: 1rem; }
+.getting-started ol { padding-left: 1.5rem; margin-bottom: 1.25rem; }
+.getting-started li { padding: .45rem .3rem; line-height: 1.4; }
+.getting-started li::marker { font-weight: 700; }
+.getting-started p + p { margin-top: .7rem; }
+.getting-started pre { padding: 1rem; margin: .85rem 0; white-space: pre-wrap; font-size: .85rem; line-height: 1.45; background: var(--oat); border: var(--border); border-radius: var(--radius); }
+.island-note { max-height: 45%; max-width: min(28rem,95%); overflow: auto; pointer-events: auto; }
+.island-note h3 { font-size: 1.15rem; }
+.project-rows .copy-action button { display: block; width: auto; border: var(--border); border-radius: var(--radius); padding: .45rem .8rem; }
+.notice, .notice .astryx-banner-message { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 719.98px) {
+  .first-run { overflow-y: auto; }
+  .first-run .workspace.with-panel { display: flex; flex-direction: column; flex: none; }
+  .first-run .map-panel, .first-run .connect { overflow: visible; }
+  .first-run .stage { flex: none; }
+  .first-run .start-guide { height: auto; }
+  .first-run .getting-started pre { padding: .65rem; font-size: .78rem; }
+  .first-run .map-head { display: none; }
+  .first-run .connect form { padding: .8rem; }
+  .first-run .getting-started li { padding-block: .25rem; }
+}

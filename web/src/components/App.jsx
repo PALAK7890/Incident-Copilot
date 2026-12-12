@@ -10,6 +10,7 @@ import {Notice} from './Notice';
 import {Priority, QuarterMark} from './Priority';
 import {priorities, priorityFilter} from '../lib/priority';
 import {IncidentList} from './IncidentList';
+import {GettingStarted} from './GettingStarted';
 import {Stats} from './Stats';
 import {WorldView} from './WorldView';
 
@@ -43,6 +44,9 @@ export function App({makeClient = createApiClient, createRenderer}) {
   const detailRequest = useRef(null);
   const clients = useMemo(() => new Map(connections.map(c => [c.id, makeClient(c)])), [connections, makeClient]);
   const islands = useMemo(() => connections.map(({id, label}) => ({id, label, incidents: projects[id]?.rows ?? []})), [connections, projects]);
+  const empty = islands.filter(p => projects[p.id]?.loaded && !p.incidents.length);
+  const loading = islands.filter(p => !projects[p.id]?.loaded && !projects[p.id]?.error);
+  const first = !connections.length;
   const visible = islands.flatMap(p => p.incidents.filter(i => active.has(priorityFilter(i))));
   const updated = Math.max(0, ...islands.map(p => projects[p.id]?.updated ?? 0));
   const attention = updated ? {now, updated, rows: islands.flatMap(p =>
@@ -133,26 +137,33 @@ export function App({makeClient = createApiClient, createRenderer}) {
     <Sidebar attention={attention} islands={islands} active={active} onFilter={setActive} selected={selected} onSelect={choose}
       compact={compact} view={view} onView={setView} unavailable={unavailable} settings={showForm}
       onSettings={() => setSettings(s => !s)}/>
-    <main><header className="page-head"><h1>{view === 'list' ? 'Incident list' : 'Incident world'}</h1><Stats projects={connections.length} incidents={visible}/></header>
+    <main className={first ? 'first-run' : undefined}><header className="page-head">
+      <h1>{first ? 'Get started' : view === 'list' ? 'Incident list' : 'Incident world'}</h1>
+      {!first && <Stats projects={connections.length} incidents={visible}/>}</header>
       {connections.map(c => <ProjectSync key={c.id} id={c.id} client={clients.get(c.id)} onRows={onRows} onError={onError}/>)}
       <div className={'workspace' + (showForm || selected ? ' with-panel' : '')}>
         <section className="map-panel" aria-label="Incident workspace">
-          <div className="map-head"><h2>{view === 'world' ? 'Project islands' : 'All projects'}</h2>
-            <span className="poll-label">Updates every 15s</span></div>
-          {unavailable && <Notice title="World view unavailable" message="WebGL is unavailable. Use the incident list to explore your projects."/>}
+          <div className="map-head"><h2>{first ? 'Set up the dashboard' : view === 'world' ? 'Project islands' : 'All projects'}</h2>
+            {!first && <span className="poll-label">Updates every 15s</span>}</div>
+          {!first && unavailable && <Notice title="World view unavailable" message="WebGL is unavailable. Use the incident list to explore your projects."/>}
           {islands.filter(p => projects[p.id]?.error).map(p => <Notice key={p.id + projects[p.id].failedAt} kind="connection" role="alert"
             title={p.label} message={projects[p.id].error}/>)}
           <div className={'stage ' + view}>
-            <WorldView hidden={view !== 'world'} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
+            <WorldView hidden={first || view !== 'world' || empty.length === islands.length} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
               onUnavailable={() => { setUnavailable(true); setView('list'); }}/>
-            {view === 'list' && <IncidentList attention={attention} projects={projects} islands={islands} selected={selected} active={active} onSelect={choose}/>}
-            {!connections.length && <div className="empty-world"><strong>No projects connected</strong></div>}
-            {islands.filter(p => projects[p.id]?.loaded && !p.incidents.length).map(p =>
-              <div className="island-note" key={p.id}>{p.label} has no incidents yet.</div>)}
+            {first ? <div className="start-guide"><GettingStarted first/></div> : view === 'list' ?
+              <IncidentList attention={attention} projects={projects} islands={islands} selected={selected} active={active} onSelect={choose}/> :
+              <>
+                {loading.length > 0 && <div className="empty-world">Loading incidents for {loading.map(p=>p.label).join(', ')}…</div>}
+                {!!empty.length && <div className={empty.length === islands.length ? 'start-guide' : 'island-note'}>
+                  <h3>{empty.map(p => p.label).join(', ')} {empty.length === 1 ? 'has' : 'have'} no incidents yet.</h3>
+                  <GettingStarted/>
+                </div>}
+              </>}
           </div>
-          <footer className="map-footer"><div className="legend" aria-label="Priority legend"><QuarterMark/>
+          {!first && <footer className="map-footer"><div className="legend" aria-label="Priority legend"><QuarterMark/>
             {priorities.map(level => <Priority key={level} level={level}/>)}</div>
-            <small>{view === 'world' ? 'Drag to orbit. Scroll or pinch to zoom.' : 'Press Enter to inspect an incident.'}</small></footer>
+            <small>{view === 'world' ? 'Drag to orbit. Scroll or pinch to zoom.' : 'Press Enter to inspect an incident.'}</small></footer>}
         </section>
         {showForm ? <ConnectForm connections={connections} onRemove={disconnect} onClose={connections.length ? () => setSettings(false) : null}
           onAdd={async input => {
