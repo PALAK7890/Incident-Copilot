@@ -31,6 +31,11 @@ function ProjectSync({client, id, onRows, onError}) {
 export function App({makeClient = createApiClient, createRenderer}) {
   const [connections, setConnections] = useState(readConnections);
   const [projects, setProjects] = useState({});
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const clock = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(clock);
+  }, []);
   const [settings, setSettings] = useState(false);
   const [view, setView] = useState('world'), [unavailable, setUnavailable] = useState(false);
   const [active, setActive] = useState(() => new Set(priorities));
@@ -39,10 +44,23 @@ export function App({makeClient = createApiClient, createRenderer}) {
   const clients = useMemo(() => new Map(connections.map(c => [c.id, makeClient(c)])), [connections, makeClient]);
   const islands = useMemo(() => connections.map(({id, label}) => ({id, label, incidents: projects[id]?.rows ?? []})), [connections, projects]);
   const visible = islands.flatMap(p => p.incidents.filter(i => active.has(priorityFilter(i))));
+  const updated = Math.max(0, ...islands.map(p => projects[p.id]?.updated ?? 0));
+  const attention = updated ? {now, updated, rows: islands.flatMap(p =>
+    p.incidents.filter(i => active.has(priorityFilter(i))).map(i => ({...i, projectId:p.id, label:p.label,
+      fresh:projects[p.id]?.fresh?.has(i.id)})))} : null;
   const detail = selected === detailState?.selection ? detailState?.data ?? null : null;
   const model = useMemo(() => ({islands, selection: selected, detail}), [islands, selected, detail]);
   const onRows = useCallback((id, rows) => {
-    setProjects(prev => ({...prev, [id]: {rows: mergeIncidents(prev[id]?.rows ?? [], rows).incidents, loaded: true}}));
+    const updated = Date.now();
+    setNow(updated);
+    setProjects(prev => {
+      const previous = prev[id];
+      const merged = mergeIncidents(previous?.rows ?? [], rows);
+      const fresh = new Set(previous?.fresh);
+      if (previous?.loaded) for (const added of merged.added) fresh.add(added);
+      for (const removed of merged.removed) fresh.delete(removed);
+      return {...prev, [id]: {rows:merged.incidents, loaded:true, updated, fresh}};
+    });
   }, []);
   const onError = useCallback((id, error) => {
     setProjects(prev => ({...prev, [id]: {...prev[id], error, failedAt: Date.now()}}));
@@ -81,7 +99,17 @@ export function App({makeClient = createApiClient, createRenderer}) {
     detailRequest.current = {selection: selected, refresh};
     return () => { live = false; poller.stop(); detailRequest.current = null; };
   }, [selected, clients]);
-  const choose = value => { setSettings(false); setSelected(value); };
+  const choose = value => {
+    setSettings(false);
+    setSelected(value);
+    if (value) setProjects(prev => {
+      const project = prev[value.projectId];
+      if (!project?.fresh?.has(value.id)) return prev;
+      const fresh = new Set(project.fresh);
+      fresh.delete(value.id);
+      return {...prev, [value.projectId]: {...project, fresh}};
+    });
+  };
   const disconnect = id => {
     setConnections(removeConnection(id));
     if (selected?.projectId === id) setSelected(null);
@@ -102,22 +130,22 @@ export function App({makeClient = createApiClient, createRenderer}) {
     return () => window.removeEventListener('resize', resize);
   }, []);
   return <div className="dashboard">
-    <Sidebar islands={islands} active={active} onFilter={setActive} selected={selected} onSelect={choose}
+    <Sidebar attention={attention} islands={islands} active={active} onFilter={setActive} selected={selected} onSelect={choose}
       compact={compact} view={view} onView={setView} unavailable={unavailable} settings={showForm}
       onSettings={() => setSettings(s => !s)}/>
-    <main><header className="page-head"><h1>Incident world</h1><Stats projects={connections.length} incidents={visible}/></header>
+    <main><header className="page-head"><h1>{view === 'list' ? 'Incident list' : 'Incident world'}</h1><Stats projects={connections.length} incidents={visible}/></header>
       {connections.map(c => <ProjectSync key={c.id} id={c.id} client={clients.get(c.id)} onRows={onRows} onError={onError}/>)}
       <div className={'workspace' + (showForm || selected ? ' with-panel' : '')}>
         <section className="map-panel" aria-label="Incident workspace">
-          <div className="map-head"><h2>{view === 'world' ? 'Project islands' : 'Incident list'}</h2>
-            <span className="poll-label">Polls every 15s</span></div>
+          <div className="map-head"><h2>{view === 'world' ? 'Project islands' : 'All projects'}</h2>
+            <span className="poll-label">Updates every 15s</span></div>
           {unavailable && <Notice title="World view unavailable" message="WebGL is unavailable. Use the incident list to explore your projects."/>}
           {islands.filter(p => projects[p.id]?.error).map(p => <Notice key={p.id + projects[p.id].failedAt} kind="connection" role="alert"
             title={p.label} message={projects[p.id].error}/>)}
           <div className={'stage ' + view}>
             <WorldView hidden={view !== 'world'} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
               onUnavailable={() => { setUnavailable(true); setView('list'); }}/>
-            {view === 'list' && <IncidentList islands={islands} selected={selected} active={active} onSelect={choose}/>}
+            {view === 'list' && <IncidentList attention={attention} projects={projects} islands={islands} selected={selected} active={active} onSelect={choose}/>}
             {!connections.length && <div className="empty-world"><strong>No projects connected</strong></div>}
             {islands.filter(p => projects[p.id]?.loaded && !p.incidents.length).map(p =>
               <div className="island-note" key={p.id}>{p.label} has no incidents yet.</div>)}
@@ -132,7 +160,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
             setConnections(addConnection(input)); setSettings(false);
           }}/> : selected && <div className={'detail-wrap' + (compact ? ' bottom-sheet' : '')}>
             {detailState?.selection === selected && detailState.error && <Notice key={detailState.failedAt} kind="connection" role="alert" title="Incident unavailable" message={detailState.error}/>}
-            {detail ? <DetailPanel key={selected.projectId + selected.id} incident={detail} client={clients.get(selected.projectId)}
+            {detail ? <DetailPanel key={selected.projectId + selected.id} incident={detail} now={now} client={clients.get(selected.projectId)}
               label={connections.find(c => c.id === selected.projectId)?.label} onClose={closeDetail} onAction={async (kind, ...args) => {
                 await clients.get(selected.projectId)[kind](selected.id, ...args);
                 if (detailRequest.current?.selection === selected) await detailRequest.current.refresh();

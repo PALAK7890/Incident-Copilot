@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {SideNav} from '@astryxdesign/core/SideNav';
-import {priorities, priorityFilter} from '../lib/priority';
+import {Attention} from './Attention';
+import {priorities, priorityFilter, URGENT_THRESHOLD, MID_THRESHOLD} from '../lib/priority';
 import {Priority, QuarterMark} from './Priority';
 
 function moveFocus(event) {
@@ -15,7 +16,7 @@ function moveFocus(event) {
 }
 
 export function Sidebar({islands, active, onFilter, selected, onSelect, view, onView, unavailable,
-  settings, onSettings, compact}) {
+  settings, onSettings, compact, attention}) {
   const [expanded, setExpanded] = useState(null), [menu, setMenu] = useState(false);
   const rows = islands.flatMap(project => project.incidents);
   const closeMenu = fn => { fn(); setMenu(false); };
@@ -27,6 +28,8 @@ export function Sidebar({islands, active, onFilter, selected, onSelect, view, on
         <button aria-pressed={view === 'world'} disabled={unavailable} onClick={() => closeMenu(() => onView('world'))}>World</button>
         <button aria-pressed={view === 'list'} onClick={() => closeMenu(() => onView('list'))}>List</button>
       </section>
+      {view === 'list' && attention && <Attention {...attention} sidebar selected={selected}
+        onSelect={value => closeMenu(() => onSelect(value))}/>}
       <section><h2>Projects</h2>{islands.map(project => <React.Fragment key={project.id}>
         <button aria-expanded={expanded === project.id} onClick={() => setExpanded(expanded === project.id ? null : project.id)}>
           <span>{project.label}</span><span className="count">{project.incidents.filter(i => i.status !== 'resolved').length}</span>
@@ -37,7 +40,9 @@ export function Sidebar({islands, active, onFilter, selected, onSelect, view, on
       </React.Fragment>)}</section>
       <section><h2>Priority filters</h2>{priorities.map(level => <button key={level} aria-pressed={active.has(level)}
         onClick={() => { const next = new Set(active); if (!next.delete(level)) next.add(level); onFilter(next); }}>
-        <Priority level={level}/><span className="count">{rows.filter(i => priorityFilter(i) === level).length}</span></button>)}</section>
+        <Priority level={level}/><span className="count">{rows.filter(i => priorityFilter(i) === level).length}</span></button>)}
+        <p className="priority-rule">Priority is based on how many times the error happened: {URGENT_THRESHOLD} or more is urgent, {MID_THRESHOLD} to {URGENT_THRESHOLD - 1} is mid, under {MID_THRESHOLD} is easy. It does not measure business impact.</p>
+      </section>
       <button className="settings-link" aria-expanded={settings} onClick={() => closeMenu(onSettings)}>Manage projects</button>
     </div>}
   </SideNav>;

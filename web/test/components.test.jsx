@@ -25,15 +25,16 @@ function setup(rows,options={}){
 }
 const button=(name,scope=screen)=>scope.getByRole('button',{name});
 const list=()=>fireEvent.click(button('List'));
-const pick=async message=>fireEvent.click(await screen.findByRole('button',{name:new RegExp(message)}));
+const projectRows=()=>within(document.querySelector('.project-rows'));
+const pick=async message=>fireEvent.click(await projectRows().findByRole('button',{name:new RegExp(message)}));
 const panel=()=>screen.getByRole('complementary',{name:'Incident detail'});
 
 test('W29 list and panel render hostile messages as inert text',async()=>{
   const message='<img src=x onerror=alert(1)>';
   setup([incident('a',{message})]); list();
-  fireEvent.click(await screen.findByRole('button',{name:m=>m.includes(message)}));
+  fireEvent.click(await projectRows().findByRole('button',{name:m=>m.includes(message)}));
   expect(await within(await screen.findByRole('complementary')).findByText(message)).toBeTruthy();
-  expect(screen.getAllByText(message)).toHaveLength(2); expect(document.querySelector('img')).toBeNull();
+  expect(screen.getAllByText(message)).toHaveLength(4); expect(document.querySelector('img')).toBeNull();
 });
 test('W30 suspects appear by rank with score and nomination-specific evidence',()=>{
   const first=suspect(1,{nomination:'risk_file',evidence:[{reason:'dependency_manifest',files:['package.json']}],finalScore:.93,message:'dependency change'});
@@ -62,7 +63,7 @@ test('W32 list and scene share a single selected incident',async()=>{
   expect(scene.update.mock.lastCall[0].selection).toEqual({projectId:project.id,id:'a'});
   act(()=>side({projectId:project.id,id:'b'}));
   await waitFor(()=>expect(within(panel()).getByText('Second failure')).toBeTruthy());
-  expect(button(/Second failure/).getAttribute('aria-pressed')).toBe('true');
+  expect(button(/Second failure/,projectRows()).getAttribute('aria-pressed')).toBe('true');
 });
 test('W33 renderer failure leaves selection, filters and resolve available',async()=>{
   const {client}=setup([incident()],{renderer:()=>{throw Error('no webgl');}});
@@ -138,11 +139,11 @@ test('L35 show the scheduled retry and keep the previous incident list visible',
   const {client,unmount} = setup([incident('a',{message:'Payment unavailable'})]);
   try {
     list(); await act(async () => {});
-    expect(button(/Payment unavailable/)).toBeTruthy();
+    expect(button(/Payment unavailable/,projectRows())).toBeTruthy();
     client.fetchAllIncidents.mockRejectedValueOnce(new ApiError('rate_limited', 70));
     await act(() => vi.advanceTimersByTimeAsync(15000));
     expect(screen.getByRole('alert').textContent).toContain('Too many requests. Retrying in 70 seconds.');
-    expect(button(/Payment unavailable/)).toBeTruthy();
+    expect(button(/Payment unavailable/,projectRows())).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(70000));
     expect(screen.queryByRole('alert')).toBeNull();
   } finally { unmount(); vi.useRealTimers(); }
@@ -183,7 +184,7 @@ test('U10 sidebar selection updates the list, world and detail',async()=>{
   fireEvent.click(rail.getByRole('button',{name:'Queue stopped'}));
   expect(within(await screen.findByRole('complementary')).getByText('Queue stopped')).toBeTruthy();
   expect(scene.update.mock.lastCall[0].selection).toEqual({projectId:project.id,id:'i'});
-  expect(within(document.querySelector('.incident-list')).getByRole('button').getAttribute('aria-pressed')).toBe('true');
+  expect(projectRows().getByRole('button').getAttribute('aria-pressed')).toBe('true');
 });
 
 test('U13 hostile strings stay inert across the sidebar, list, detail and banner',async()=>{
@@ -246,7 +247,7 @@ test('U11 a rate-limit banner counts down while the previous rows remain visible
   expect(screen.getByRole('alert').textContent).toContain('45 seconds');
   await act(async()=>vi.advanceTimersByTimeAsync(3000));
   expect(screen.getByRole('alert').textContent).toContain('42 seconds');
-  expect(within(document.querySelector('.incident-list')).getByText('Payment failed')).toBeTruthy();
+  expect(projectRows().getByText('Payment failed')).toBeTruthy();
 });
 
 test('U15 the scene receives the reduced-motion preference and reacts to changes',async()=>{
