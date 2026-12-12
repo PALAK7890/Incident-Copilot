@@ -29,6 +29,10 @@ async function start() {
     config, llm, embedder: configuredEmbedder() });
   if (!token && config.pollMs !== 0 && process.env.NODE_ENV !== 'production') console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
 
+  if (!apiKey && process.env.NODE_ENV !== 'production') {
+    console.warn('Model ranking is disabled because no LLM key is configured.');
+  }
+
   const port = Number(process.env.PORT ?? 3000);
   const issuesToken = process.env.GITHUB_ISSUES_TOKEN?.trim();
   if (!issuesToken && process.env.NODE_ENV !== 'production') console.warn(issuesWarning);
