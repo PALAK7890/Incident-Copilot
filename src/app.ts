@@ -153,7 +153,8 @@ export function createApp(pool: Pool, memory = memoryConfig(),
          FROM suspects WHERE incident_id = incidents.id
        ), '[]'::json) AS suspects, (
          SELECT json_build_object('id', id, 'message', message, 'stackTrace', stack_trace,
-                                  'frames', frames, 'createdAt', created_at)
+                                  'frames', frames, 'createdAt', created_at,
+                                  'release', release, 'environment', environment)
          FROM events WHERE project_id = $1 AND incident_id = $2
          ORDER BY created_at DESC, id DESC LIMIT 1
        ) AS "latestEvent"

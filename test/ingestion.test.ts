@@ -1,14 +1,74 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import test from 'node:test';
-import { unlimited } from './support/incident-fixture.js';
+import test, { type TestContext } from 'node:test';
+import { incidentFixture, unlimited } from './support/incident-fixture.js';
 import { createApp } from '../src/app.js';
 import { connect } from '../src/db.js';
 import { createKey, hashKey } from '../src/keys.js';
 
-test('ingests concurrent events, isolates projects, and opens a new incident after resolution', {
+const database = {
   skip: !process.env.DATABASE_URL && 'Set DATABASE_URL and run the migration to test ingestion',
-}, async () => {
+};
+
+async function setupDetail(t: TestContext, repo: string | null = 'owner/payments') {
+  const f = await incidentFixture(t);
+  const key = await f.project(repo);
+  async function send(metadata: {release?: string; environment?: string} = {}) {
+    const response = await f.request('/events', key, 'POST', {
+      message: 'Payment failed',
+      stackTrace: 'Error: Payment failed\n at pay (src/payment.js:42:7)',
+      ...metadata,
+    });
+    assert.equal(response.status, 201);
+    return response.json() as Promise<{incidentId: string; eventId: string}>;
+  }
+  return {...f, key, send};
+}
+
+test('detail returns the project repository and the event release and environment', database, async t => {
+  const f = await setupDetail(t);
+  const {incidentId, eventId} = await f.send({release: 'abc1234', environment: 'staging'});
+  const {githubRepo, latestEvent} = await f.detail(f.key, incidentId);
+  assert.equal(githubRepo, 'owner/payments');
+  assert.equal(latestEvent.id, eventId);
+  assert.equal(latestEvent.release, 'abc1234');
+  assert.equal(latestEvent.environment, 'staging');
+});
+
+test('detail returns explicit nulls for missing deployment metadata and repository', database, async t => {
+  const f = await setupDetail(t, null);
+  const {incidentId} = await f.send();
+  const {githubRepo, latestEvent} = await f.detail(f.key, incidentId);
+  assert.equal(githubRepo, null);
+  assert.equal(latestEvent.release, null);
+  assert.equal(latestEvent.environment, null);
+});
+
+test('detail uses only the latest grouped event, including when it omits metadata', database, async t => {
+  const f = await setupDetail(t);
+  const first = await f.send({release: 'abc1234', environment: 'staging'});
+  const next = await f.send({release: 'def5678', environment: 'production'});
+  assert.equal(next.incidentId, first.incidentId);
+  const {latestEvent} = await f.detail(f.key, first.incidentId);
+  assert.equal(latestEvent.id, next.eventId);
+  assert.equal(latestEvent.release, 'def5678');
+  assert.equal(latestEvent.environment, 'production');
+  const last = await f.send();
+  const detail = await f.detail(f.key, first.incidentId);
+  assert.equal(detail.latestEvent.id, last.eventId);
+  assert.equal(detail.latestEvent.release, null);
+  assert.equal(detail.latestEvent.environment, null);
+});
+
+test('another project cannot retrieve an incident or its deployment metadata', database, async t => {
+  const f = await setupDetail(t);
+  const {incidentId} = await f.send({release: 'abc1234', environment: 'staging'});
+  const response = await f.request('/incidents/' + incidentId, await f.project('other/repo'));
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), {error: 'Incident not found'});
+});
+
+test('ingests concurrent events, isolates projects, and opens a new incident after resolution', database, async () => {
   const pool = connect();
   const server = createApp(pool, undefined, {limits: unlimited}).listen(0, '127.0.0.1');
   const keys = [createKey(), createKey()];
