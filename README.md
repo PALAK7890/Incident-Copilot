@@ -147,7 +147,7 @@ The backend and workers run in one Node container with PostgreSQL 17 and pgvecto
 | `EMBEDDING_MODEL` | With `http` | `local-hash-v1` for local | External model identifier. Choose a model that supports 1536 output dimensions, which are fixed in the schema and client. |
 | `EMBEDDING_API_KEY` | With `http` | Unset | Server-side bearer credential for the embeddings service. |
 | `SIMILAR_K` | No | `3` | Maximum number of matches in incident detail. Use a positive integer. |
-| `SIMILAR_MIN_SIMILARITY` | No | `0.75` | Minimum semantic cosine similarity in (0, 1]. Invalid values for either search setting use its default. |
+| `SIMILAR_MIN_SIMILARITY` | No | `0.75` | Minimum semantic cosine similarity in (0, 1]. Production rejects invalid search settings. |
 | `PM_DAILY_LIMIT` | No | `20` | Successful model-written drafts per project per UTC day. Use zero for template-only generation. |
 | `GITHUB_ISSUES_TOKEN` | No | unset | Fine-grained token for confirmed follow-up issues. Store as a backend secret. |
 | `ANALYSIS_DAILY_LLM_LIMIT` | No | `100` | Maximum successfully model-ranked incidents per project per UTC day. Zero disables new paid reviews. |

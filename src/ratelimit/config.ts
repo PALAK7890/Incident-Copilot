@@ -29,12 +29,3 @@ export function rateLimitConfig(env: NodeJS.ProcessEnv = process.env) {
     trustProxy: read('TRUST_PROXY', 0, 5),
   };
 }
-
-export function productionRateLimitErrors(env: NodeJS.ProcessEnv) {
-  const errors: string[] = [];
-  if (integer(env.TRUST_PROXY, 0, 5) === undefined) errors.push('TRUST_PROXY');
-  for (const key of ['RATE_LIMIT_IP_PER_MIN', 'EVENTS_PER_MIN_PER_PROJECT']) {
-    if (integer(env[key], 0, Number.MAX_SAFE_INTEGER) === 0) errors.push(key);
-  }
-  return errors;
-}

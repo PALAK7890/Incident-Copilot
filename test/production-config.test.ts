@@ -75,3 +75,39 @@ test('production startup does not print a malformed connection string from the d
   assert.match(result.stderr, /DATABASE_URL/);
   assert.doesNotMatch(result.stdout + result.stderr, /private-sentinel/);
 });
+
+const numericSettings = [
+  'PORT', 'TRUST_PROXY', 'RATE_LIMIT_IP_PER_MIN', 'AUTH_FAIL_PER_MIN', 'API_PER_MIN_PER_PROJECT',
+  'EVENTS_PER_MIN_PER_PROJECT', 'EVENTS_PER_DAY_PER_PROJECT', 'EVENTS_RETAINED_PER_INCIDENT',
+  'RATE_LIMIT_MAX_KEYS', 'RETENTION_DAYS', 'PM_DAILY_LIMIT', 'ANALYSIS_DAILY_LLM_LIMIT',
+  'ANALYSIS_POLL_MS', 'ANALYSIS_LOOKBACK_DAYS', 'ANALYSIS_MAX_COMMITS', 'ANALYSIS_TOP_N',
+  'LLM_TIMEOUT_MS', 'LLM_MAX_TOKENS', 'LLM_MAX_SUSPECTS', 'LLM_MAX_PROMPT_CHARS',
+  'LLM_DETERMINISTIC_WEIGHT', 'SIMILAR_K', 'SIMILAR_MIN_SIMILARITY',
+];
+
+for (const name of numericSettings) {
+  test('production rejects invalid ' + name + ' without echoing input', () => {
+    for (const value of ['bad', '-1', '1.5', '', ' ', '9007199254740992']) {
+      const result = check({ [name]: value });
+      assert.equal(result.ok, false);
+      assert.deepEqual(result.errors, [name]);
+      assert.deepEqual(result.warnings, []);
+    }
+    if (name !== 'TRUST_PROXY') assert.ok(check({ [name]: undefined }).ok);
+  });
+}
+
+test('production respects numeric bounds, fractional settings and zero switches', () => {
+  assert.ok(check({
+    SIMILAR_MIN_SIMILARITY: '0.75', LLM_DETERMINISTIC_WEIGHT: '0.4', ANALYSIS_POLL_MS: '0',
+    AUTH_FAIL_PER_MIN: '0', API_PER_MIN_PER_PROJECT: '0', EVENTS_PER_DAY_PER_PROJECT: '0',
+    RETENTION_DAYS: '0', PM_DAILY_LIMIT: '0', ANALYSIS_DAILY_LLM_LIMIT: '0',
+  }).ok);
+  const invalid = {
+    ANALYSIS_LOOKBACK_DAYS: '36501', ANALYSIS_MAX_COMMITS: '101', ANALYSIS_TOP_N: '0',
+    LLM_TIMEOUT_MS: '2147483648', ANALYSIS_POLL_MS: '2147483648', LLM_MAX_SUSPECTS: '2147483648',
+    EVENTS_PER_DAY_PER_PROJECT: '2147483648', EVENTS_RETAINED_PER_INCIDENT: '0',
+    RATE_LIMIT_MAX_KEYS: '0', SIMILAR_K: '0', SIMILAR_MIN_SIMILARITY: '0',
+  };
+  assert.deepEqual(check(invalid).errors.sort(), Object.keys(invalid).sort());
+});
