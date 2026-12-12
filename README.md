@@ -120,6 +120,15 @@ HTTP embedding results: not measured.
 
 *Small synthetic fixture sets give wide uncertainty. Retrieval recall and MRR use the related queries. The false-positive rate uses the novel queries.*
 
+## Evaluation provenance
+
+The ten held-out fixtures were authored independently and frozen in `947276b` before scoring. The pre-expansion baseline was recorded in `6c7b3a4`. Two later edits affected the fixtures.
+
+- `a4b5813` changed the export-stream-headers difficulty tag from easy to hard based on its frozen baseline rank.
+- `af15d68` renamed `token` to `signedHandoff` in the kiosk-handoff-signing candidate patch.
+
+**Do not cite per-tag held-out numbers.** The difficulty label changed after scoring. Use the aggregate held-out result and disclose both edits.
+
 <!-- results:end -->
 
 ## Deploying

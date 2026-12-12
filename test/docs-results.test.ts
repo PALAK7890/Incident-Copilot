@@ -64,3 +64,23 @@ test('H30 readme uses measured language and omits provider prices and decorative
   const text=await readFile('README.md','utf8');
   assert.doesNotMatch(text,/state-of-the-art|production-ready|blazing|gradient|\$\s*\d/i);
 });
+
+test('evaluation provenance is generated from history and detects a changed edit ID', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'incident-provenance-'));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  execFileSync('git', ['clone', '--quiet', '--local', '--no-hardlinks', '.', root]);
+  await updateResults(root, false);
+  const path = join(root, 'README.md');
+  const readme = await readFile(path, 'utf8');
+  const edits = execFileSync('git', ['log', '--format=%H', '--diff-filter=M', '--', 'eval/heldout'],
+    {cwd: root, encoding: 'utf8'}).trim().split('\n');
+  assert.equal(edits.length, 2);
+  const section = readme.split('## Evaluation provenance')[1]!.split('<!-- results:end -->')[0]!;
+  assert.match(section, /Do not cite per-tag held-out numbers/);
+  for (const edit of edits) {
+    const id = edit.slice(0, 7);
+    assert.ok(section.includes(id));
+    await writeFile(path, readme.replace(id, '0000000'));
+    assert.equal(await updateResults(root, true), false);
+  }
+});

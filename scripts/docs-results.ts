@@ -58,6 +58,38 @@ function recordedRows(report: Ranking) {
     '| ' + [weight,m.n,percent(m.top1),percent(m.top3),m.mrr.toFixed(4)].join(' | ') + ' |'];
 }
 
+function provenance(root: string) {
+  const git = (...args: string[]) =>
+    execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim();
+  if (git('rev-parse', '--is-shallow-repository') === 'true')
+    throw new Error('Evaluation provenance requires full history. Run git fetch --unshallow.');
+  const added = (path: string) =>
+    git('log', '--full-history', '--no-merges', '--diff-filter=A', '--format=%H', '--', path).split('\n');
+  const [freeze] = added('eval/heldout-next');
+  const [baseline] = added('eval/baseline-heldout.json');
+  if (!freeze || !baseline || freeze === baseline) throw new Error('Missing blind evaluation history');
+  git('merge-base', '--is-ancestor', freeze, baseline);
+  const fixtures = git('ls-tree', '-r', '--name-only', freeze, 'eval/heldout-next').split('\n');
+  if (fixtures.length !== 10) throw new Error('Unexpected original blind fixture count');
+
+  const edits = git('log', '--reverse', '--format=%H', baseline + '..HEAD', '--', 'eval/heldout').split('\n');
+  const [tag, patch] = edits;
+  const file = (commit: string) => git('diff-tree', '--no-commit-id', '--name-only', '-r', commit, '--', 'eval/heldout');
+  if (edits.length !== 2 || !tag || !patch ||
+      file(tag) !== 'eval/heldout/blind-export-stream-headers.json' ||
+      file(patch) !== 'eval/heldout/blind-kiosk-handoff-signing.json')
+    throw new Error('Held-out history changed. Review the edits before updating evaluation provenance.');
+
+  return [
+    '## Evaluation provenance', '',
+    'The ten held-out fixtures were authored independently and frozen in `' + freeze.slice(0,7) +
+      '` before scoring. The pre-expansion baseline was recorded in `' + baseline.slice(0,7) + '`. Two later edits affected the fixtures.', '',
+    '- `' + tag.slice(0,7) + '` changed the export-stream-headers difficulty tag from easy to hard based on its frozen baseline rank.',
+    '- `' + patch.slice(0,7) + '` renamed `token` to `signedHandoff` in the kiosk-handoff-signing candidate patch.', '',
+    '**Do not cite per-tag held-out numbers.** The difficulty label changed after scoring. Use the aggregate held-out result and disclose both edits.',
+  ];
+}
+
 async function results(root: string) {
   // Read tracked input paths, but use their working copies so docs:check detects baseline edits before commit.
   const tracked = new Set(execFileSync('git',['ls-files','-z','--','eval'],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean));
@@ -101,6 +133,7 @@ async function results(root: string) {
     lines.push(...memoryRows(http,'Recorded HTTP embedding retrieval'));
   } else lines.push('HTTP embedding results: not measured.');
   lines.push('', '*Small synthetic fixture sets give wide uncertainty. Retrieval recall and MRR use the related queries. The false-positive rate uses the novel queries.*');
+  if (tracked.has('eval/baseline-heldout.json')) lines.push('', ...provenance(root));
   return lines.join('\n');
 }
 
