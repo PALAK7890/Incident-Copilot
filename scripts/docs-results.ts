@@ -3,6 +3,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
+import { funnelSchema } from '../src/eval/mined/schema.js';
+import { funnelLines } from '../src/eval/mined/summary.js';
+import { baselinePath } from '../src/eval/mined/evidence.js';
 import { reportSchema } from '../src/eval/report.js';
 import { recordingSchema } from '../src/eval/llm-modes.js';
 import { recording as embeddingRecording } from '../src/eval/memory/modes.js';
@@ -33,6 +36,20 @@ function rankingRows(label: string, report: Ranking) {
       m.shortlistRecall === undefined ? '—' : percent(m.shortlistRecall),
       m.top3Interval.map(percent).join('–')].join(' | ') + ' |'];
   });
+}
+
+export function minedRows(baseline:unknown, funnel:unknown) {
+  const report=reportSchema.parse(baseline);
+  const f=funnelSchema.parse(funnel);
+  const m=report.headline.deterministic;
+  if (report.mode!=='deterministic' || m.n!==f.kept || !m.recallInterval || m.shortlistRecall===undefined)
+    throw new Error('Mined baseline and funnel are incomplete or inconsistent');
+  return ['**Deterministic culprit ranking on public Git history**','',
+    '| Set | Answerable n | Top 1 | Top 3 | MRR | Shortlist recall | Top 3 Wilson interval | Recall Wilson interval |',
+    '| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |',
+    '| '+['Mined',m.n,percent(m.top1),percent(m.top3),m.mrr.toFixed(4),percent(m.shortlistRecall),
+      m.top3Interval.map(percent).join('–'),m.recallInterval.map(percent).join('–')].join(' | ')+' |','',
+    ...funnelLines(f)];
 }
 
 function memoryRows(report: z.infer<typeof memory>, provider: string) {
@@ -120,6 +137,7 @@ async function results(root: string) {
     if (report.mode !== 'deterministic') throw new Error('Expected a deterministic ranking report');
     lines.push(...rankingRows(setNames[name], report));
   }
+  if (tracked.has(baselinePath)) lines.push('',...minedRows(await input(baselinePath),await input('eval/mined/funnel.json')));
   lines.push('', ...memoryRows(memory.parse(await input('eval/memory/baseline-local.json')), 'Local token-overlap retrieval on synthetic fixtures'));
   const llm = await recordings('eval/recordings',recordingSchema);
   const embeddings = await recordings('eval/recordings-embed',embeddingRecording);
@@ -140,15 +158,19 @@ async function results(root: string) {
 export async function updateResults(root: string, check: boolean) {
   const path = join(root,'README.md');
   const original = await readFile(path,'utf8');
+  return syncRegion(original,await results(root),check,next=>writeFile(path,next));
+}
+
+export async function syncRegion(original:string, resultsText:string, check:boolean, save:(next:string)=>Promise<void>) {
   const from = original.indexOf(start);
   const to = original.indexOf(end);
   if (from < 0 || to < from || original.lastIndexOf(start) !== from || original.lastIndexOf(end) !== to)
     throw new Error('README must contain one ordered pair of results markers');
   const eol = original.includes('\r\n') ? '\r\n' : '\n';
-  const region = (await results(root)).replaceAll('\n',eol);
+  const region = resultsText.replaceAll('\n',eol);
   const next = original.slice(0,from + start.length) + eol + eol + region + eol + eol + original.slice(to);
   if (next === original) return true;
-  if (!check) await writeFile(path,next);
+  if (!check) await save(next);
   return !check;
 }
 

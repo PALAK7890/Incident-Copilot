@@ -11,3 +11,5 @@ eval/report-heldout.md
 eval/report-heldout.json
 eval/memory-report.*
 eval/recordings-embed/
+
+eval/mined/.cache/

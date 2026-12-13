@@ -81,7 +81,7 @@ export function scores(row: Observation, weight: number, deterministic = false) 
 }
 
 export function sweepWeights(rows: Observation[], weights = [0, 0.25, 0.4, 0.5, 0.75, 1]) {
-  const answerable = rows.filter((row) => row.expectedCulprit !== null);
+  const answerable = rows.filter((row) => row.tag !== 'mined' && row.expectedCulprit !== null);
   return weights.map((weight) => ({
     weight, ...computeMetrics(answerable.map((row) => scores(row, weight).rank)),
   }));

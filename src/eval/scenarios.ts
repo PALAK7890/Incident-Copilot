@@ -1,10 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { minedSchema } from './mined/schema.js';
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const text = z.string().min(1);
-export const scenarioSchema = z.object({
+const syntheticSchema = z.object({
   id: text, title: text, tag: z.enum(['easy', 'hard', 'unanswerable']), bugClass: text,
   incident: z.object({ title: text, errorType: text, message: text }), stack: text,
   expectedCulprit: sha.nullable(),
@@ -16,12 +17,21 @@ export const scenarioSchema = z.object({
   .refine((s) => new Set(s.commits.map((c) => c.sha)).size === s.commits.length)
   .refine((s) => !s.expectedCulprit || s.commits.some((c) => c.sha === s.expectedCulprit));
 
-export type Scenario = z.infer<typeof scenarioSchema>;
+// Public windows omit identity fields. Supply the scorer's nullable author only in memory.
+export const scenarioSchema = z.union([syntheticSchema, minedSchema.transform(s => ({
+  ...s, commits:s.commits.map(commit => ({...commit,author:null})),
+}))]);
+
+type Parsed = z.infer<typeof scenarioSchema>;
+export type Scenario = Omit<Parsed,'commits'> & {
+  commits: Parsed['commits'][number][];
+  source?: z.infer<typeof minedSchema>['source'];
+};
 
 export async function loadScenarios(dir: string) {
   const names = (await readdir(dir)).filter((name) => name.endsWith('.json')).sort();
   if (!names.length) throw new Error('empty scenario directory');
-  const scenarios = [];
+  const scenarios: Scenario[] = [];
   const ids = new Set<string>();
   for (const name of names) {
     const scenario = scenarioSchema.parse(JSON.parse(await readFile(join(dir, name), 'utf8')));

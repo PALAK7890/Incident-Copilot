@@ -1,5 +1,7 @@
 import { rankCandidates } from '../ranking/scoring.js';
 import { z } from 'zod';
+import { funnelSchema, type Funnel } from './mined/schema.js';
+import { funnelLines } from './mined/summary.js';
 import type { Mode } from './llm-modes.js';
 import { modes, usageSchema } from './llm-modes.js';
 import { abstentionRate, computeMetrics, estimateCost, percentile, shortlistRecall, wilsonInterval, type Prices } from './metrics.js';
@@ -8,9 +10,10 @@ import { pickBestWeight, scores, sweepWeights, type Observation } from './runner
 const fraction = z.number().min(0).max(1);
 const metric = z.object({ n: z.int().nonnegative(), top1: fraction, top3: fraction, mrr: fraction });
 const interval = z.tuple([fraction, fraction]);
-const summary = metric.extend({ top3Interval: interval, shortlistRecall: fraction.optional() });
+const summary = metric.extend({ top3Interval: interval, recallInterval: interval.optional(), shortlistRecall: fraction.optional() });
 const pair = z.object({ total: z.int().nonnegative(), deterministic: summary, blended: summary });
 export const reportSchema = z.object({
+  funnel: funnelSchema.optional(),
   generatedAt: z.iso.datetime({ offset: true }), mode: z.enum(modes), weight: fraction,
   headline: pair, byTag: z.record(z.string(), pair), byBugClass: z.record(z.string(), pair),
   baseline: z.object({headline: pair, byTag: z.record(z.string(), pair), byBugClass: z.record(z.string(), pair)}).optional(),
@@ -31,14 +34,16 @@ export const reportSchema = z.object({
 });
 
 export function summarize(rows: Observation[], options: {
-  mode: Mode; weight: number; generatedAt: string; prices?: Prices; sweep?: boolean;
+  mode: Mode; weight: number; generatedAt: string; prices?: Prices; sweep?: boolean; funnel?: Funnel;
 }) {
   const { mode, weight, generatedAt } = options;
   function aggregate(group: Observation[]) {
     const answerable = group.filter((s) => s.expectedCulprit !== null);
     function stats(det: boolean) {
       const ranks = answerable.map((s) => scores(s, weight, det).rank);
-      return { ...computeMetrics(ranks), shortlistRecall: shortlistRecall(ranks), top3Interval: wilsonInterval(ranks.filter((r) => r !== null && r <= 3).length, ranks.length) };
+      return { ...computeMetrics(ranks), shortlistRecall: shortlistRecall(ranks),
+        top3Interval: wilsonInterval(ranks.filter((r) => r !== null && r <= 3).length, ranks.length),
+        ...(options.funnel && {recallInterval:wilsonInterval(ranks.filter(r=>r!==null).length,ranks.length)}) };
     }
     return { total: group.length, deterministic: stats(true), blended: stats(false) };
   }
@@ -52,6 +57,7 @@ export function summarize(rows: Observation[], options: {
   const latencies = calls.map((call) => call.ms);
   const sweep = options.sweep ? sweepWeights(rows) : undefined;
   return reportSchema.parse({
+    ...(options.funnel && {funnel:options.funnel}),
     mode, weight, generatedAt, headline: aggregate(rows), byTag: groups('tag'), byBugClass: groups('bugClass'),
     abstention: { n: unanswered.length,
       deterministic: abstentionRate(unanswered.map((r) => scores(r, weight, true).topScore)),
@@ -78,22 +84,24 @@ export function summarize(rows: Observation[], options: {
 type Report = z.infer<typeof reportSchema>;
 export function formatJson(results: Report) { return reportSchema.parse(results); }
 
-export function formatReport(results: Report, { generatedAt, set }: { generatedAt: string; set?: 'dev' | 'heldout' }) {
+export function formatReport(results: Report, { generatedAt, set }: { generatedAt: string; set?: 'dev' | 'heldout' | 'mined' }) {
   const r = results;
-  const lines = ['# Incident Copilot evaluation' + (set ? ' — ' + (set === 'dev' ? 'Dev' : 'Held-out') : ''), '', 'Generated ' + generatedAt + ' · Mode ' + r.mode +
+  const lines = ['# Incident Copilot evaluation' + (set ? ' — ' + ({dev:'Dev',heldout:'Held-out',mined:'Mined'}[set]) : ''), '', 'Generated ' + generatedAt + ' · Mode ' + r.mode +
     ' · Deterministic weight ' + r.weight, ''];
   const table = (label: string, entries: Record<string, z.infer<typeof pair>>) => {
-    lines.push('## ' + label, '', '| Group | Ranking | N | Top 1 | Top 3 | MRR | Shortlist recall | 95% Wilson interval (top 3) |',
-      '|---|---|---:|---:|---:|---:|---:|---|');
+    lines.push('## ' + label, '', '| Group | Ranking | N | Top 1 | Top 3 | MRR | Shortlist recall | 95% Wilson interval (top 3) |' + (r.funnel ? ' 95% Wilson interval (recall) |' : ''),
+      '|---|---|---:|---:|---:|---:|---:|---|' + (r.funnel ? '---|' : ''));
     for (const [group, values] of Object.entries(entries)) {
       for (const method of ['deterministic', 'blended'] as const) {
         const m = values[method];
-        lines.push('| ' + [group.replaceAll('|', '\\|'), method, m.n, m.top1, m.top3, m.mrr, m.shortlistRecall ?? 'n/a', m.top3Interval.join('–')].join(' | ') + ' |');
+        lines.push('| ' + [group.replaceAll('|', '\\|'), method, m.n, m.top1, m.top3, m.mrr, m.shortlistRecall ?? 'n/a', m.top3Interval.join('–'),
+          ...(r.funnel ? [m.recallInterval?.join('–') ?? 'n/a'] : [])].join(' | ') + ' |');
       }
     }
     lines.push('');
   };
   table('Headline', { answerable: r.headline });
+  if (r.funnel) lines.push(...funnelLines(r.funnel),'');
   if (r.mode === 'deterministic') lines.push('This offline run uses deterministic scores in both rows. Live-model performance is unmeasured.', '');
   table('Per bug class', r.byBugClass);
   table('Per tag', r.byTag);
