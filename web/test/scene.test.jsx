@@ -93,3 +93,27 @@ test('missing WebGL 2 falls back without renderer errors or a mounted canvas', (
   expect(errors).not.toHaveBeenCalled();
   expect(container.querySelector('canvas')).toBeNull();
 });
+
+test('keyboard controls orbit, zoom and reset the camera without continuous reduced-motion redraws',()=>{
+  const {view,renderer,tick}=harness(true);
+  const [,camera]=tick(10);
+  const start=camera.position.clone();
+  tick(75);
+  expect(renderer.render).toHaveBeenCalledOnce();
+  const host=view.container.querySelector('.renderer');
+  function press(key,time){
+    const event=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true});
+    act(()=>host.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(true);
+    tick(time);
+  }
+  press('ArrowRight',100);
+  expect(camera.position.distanceTo(start)).toBeGreaterThan(1);
+  const rotated=camera.position.clone();
+  press('+',170);
+  expect(camera.position.length()).toBeLessThan(rotated.length());
+  press('Home',250);
+  expect(camera.position.distanceTo(start)).toBeLessThan(.001);
+  expect(renderer.render).toHaveBeenCalledTimes(4);
+  view.unmount();
+});

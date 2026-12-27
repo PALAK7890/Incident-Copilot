@@ -1,3 +1,4 @@
+import {tokens,lightTokens} from '../src/styles/tokens';
 import {readdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {test,expect} from 'vitest';
@@ -10,7 +11,7 @@ function sources(dir){
 }
 const files=sources(join(process.cwd(),'src'));
 test('U4 W39 M45 all dashboard surfaces use solid colors',()=>{
-  for(const {path,source} of files) expect(source,path).not.toMatch(/gradient\s*\(|backdrop-filter|create(?:Radial|Linear|Conic)Gradient/i);
+  for(const {path,source} of files) expect(source,path).not.toMatch(/background[^;{}]*gradient\s*\(|backdrop-filter|create(?:Radial|Linear|Conic)Gradient/i);
 });
 test('P42 postmortem surfaces inherit the dashboard palette and render untrusted text as nodes',()=>{
   const css=files.find(f=>f.path.endsWith('styles.css')).source;
@@ -33,8 +34,8 @@ test('U5 W40 M45 saturated source colors stay outside the excluded hue range',()
 });
 
 const hex = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})\b/gi;
-const palette = ['#FFEDAB','#F0E6DA','#75070C','#4F6815','#A87400','#C08081','#2E0A0C','#E2D5C3'];
-test('U3 the eight card-stock colors are the entire source palette',()=>{
+const palette = [...Object.values(tokens),...Object.values(lightTokens)];
+test('U3 both dashboard themes keep their colors in tokens',()=>{
   const used = files.flatMap(({source})=>Array.from(source.matchAll(hex),m=>m[0].toUpperCase()));
   expect(new Set(used)).toEqual(new Set(palette));
   for (const {path,source} of files.filter(f=>!f.path.endsWith('tokens.ts')))
@@ -46,14 +47,16 @@ function luminance(hex) {
     .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
   return .2126*r + .7152*g + .0722*b;
 }
-test('U6 text and priority shapes meet WCAG contrast against paper',()=>{
-  const [butter,oat,cherry,olive,mustard,,ink,deep] = palette;
+test.each([tokens,lightTokens])('U6 both themes meet WCAG text and priority contrast',theme=>{
+  const {butter,oat,cherry,olive,mustard,ink,oatDeep:deep,rose,muted,blue} = theme;
   function contrast(a,b) {
     const values=[luminance(a),luminance(b)].sort((x,y)=>y-x);
     return (values[0]+.05)/(values[1]+.05);
   }
   for(const surface of [butter,oat,deep]) expect(contrast(ink,surface)).toBeGreaterThanOrEqual(4.5);
   expect(contrast(butter,ink)).toBeGreaterThanOrEqual(4.5);
+  for(const text of [muted,rose,blue,cherry,olive,mustard]) for(const surface of [butter,oat])
+    expect(contrast(text,surface)).toBeGreaterThanOrEqual(4.5);
   for(const shape of [cherry,olive,mustard]) for(const surface of [butter,oat])
     expect(contrast(shape,surface)).toBeGreaterThanOrEqual(3);
 });

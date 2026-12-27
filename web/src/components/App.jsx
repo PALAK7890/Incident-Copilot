@@ -1,4 +1,9 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {tokens,lightTokens} from '../styles/tokens';
+import {needsAttention} from '../lib/plain';
+import {Overview} from './Overview';
+import {WorldDock} from './WorldDock';
+import {Toolbar} from './Toolbar';
+import React, {useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState} from 'react';
 import {createApiClient, pollErrorMessage} from '../lib/api';
 import {addConnection, readConnections, removeConnection} from '../lib/connections';
 import {mergeIncidents} from '../lib/incidents';
@@ -12,7 +17,7 @@ import {priorities, priorityFilter} from '../lib/priority';
 import {IncidentList} from './IncidentList';
 import {GettingStarted} from './GettingStarted';
 import {Stats} from './Stats';
-import {WorldView} from './WorldView';
+const WorldView = React.lazy(() => import('./WorldView').then(m=>({default:m.WorldView})));
 
 // Each project backs off independently so an unreachable endpoint cannot stall another island.
 function ProjectSync({client, id, onRows, onError}) {
@@ -29,7 +34,7 @@ function ProjectSync({client, id, onRows, onError}) {
   return null;
 }
 
-export function App({makeClient = createApiClient, createRenderer}) {
+export function App({makeClient = createApiClient, createRenderer, initialView = 'world'}) {
   const [connections, setConnections] = useState(readConnections);
   const [projects, setProjects] = useState({});
   const [now, setNow] = useState(Date.now);
@@ -38,7 +43,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
     return () => clearInterval(clock);
   }, []);
   const [settings, setSettings] = useState(false);
-  const [view, setView] = useState('world'), [unavailable, setUnavailable] = useState(false);
+  const [view, setView] = useState(initialView), [unavailable, setUnavailable] = useState(false);
   const [active, setActive] = useState(() => new Set(priorities));
   const [selected, setSelected] = useState(null), [detailState, setDetailState] = useState(null);
   const detailRequest = useRef(null);
@@ -104,6 +109,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
     return () => { live = false; poller.stop(); detailRequest.current = null; };
   }, [selected, clients]);
   const choose = value => {
+    setExpanded(false);
     setSettings(false);
     setSelected(value);
     if (value) setProjects(prev => {
@@ -122,7 +128,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
   const closeDetail = () => setSelected(null);
   useEffect(() => {
     if (!settings && !selected) return;
-    const esc = e => { if (e.key === 'Escape') { setSettings(false); setSelected(null); } };
+    const esc = e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { setSettings(false); setSelected(null); } };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [settings, selected]);
@@ -133,24 +139,81 @@ export function App({makeClient = createApiClient, createRenderer}) {
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, []);
-  return <div className="dashboard">
-    <Sidebar attention={attention} islands={islands} active={active} onFilter={setActive} selected={selected} onSelect={choose}
-      compact={compact} view={view} onView={setView} unavailable={unavailable} settings={showForm}
-      onSettings={() => setSettings(s => !s)}/>
-    <main className={first ? 'first-run' : undefined}><header className="page-head">
-      <h1>{first ? 'Get started' : view === 'list' ? 'Incident list' : 'Incident world'}</h1>
-      {!first && <Stats projects={connections.length} incidents={visible}/>}</header>
+  const [light,setLight]=useState(()=>{
+    try { return localStorage.getItem('incident-theme')==='light'; } catch { return false; }
+  });
+  useLayoutEffect(()=>{
+    const root=document.documentElement;
+    for(const [name,value] of Object.entries(light?lightTokens:tokens)) root.style.setProperty('--'+name,value);
+    root.style.colorScheme=light?'light':'dark';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',(light?lightTokens:tokens).butter);
+  },[light]);
+  function toggle(){
+    try { localStorage.setItem('incident-theme',light?'dark':'light'); } catch { /* Session-only theme */ }
+    setLight(!light);
+  }
+  const [collapsed,setCollapsed]=useState(false);
+  const rows=useMemo(()=>{
+    const all=islands.flatMap(p=>p.incidents.map(r=>({...r,label:p.label,projectId:p.id,fresh:projects[p.id]?.fresh?.has(r.id)})));
+    return [...needsAttention(all,all.length),...all.filter(r=>r.status==='resolved').sort((a,b)=>Date.parse(b.lastSeen)-Date.parse(a.lastSeen))];
+  },[islands,projects]);
+  const camera=useRef(null);
+  const [labels,setLabels]=useState(true);
+  const [expanded,setExpanded]=useState(false);
+  const immersive=view==='world' && islands.some(p=>p.incidents.length);
+  useEffect(()=>{
+    if(!immersive || selected || settings) setExpanded(false);
+  },[immersive,selected,settings]);
+  useEffect(()=>{
+    if(view!=='world' && location.hash==='#world')
+      history.replaceState(history.state,'',location.pathname+location.search);
+    function openWorld(){if(location.hash==='#world' && !unavailable) setView('world');}
+    window.addEventListener('hashchange',openWorld);
+    return ()=>window.removeEventListener('hashchange',openWorld);
+  },[view,unavailable]);
+  const home=view==='overview'||view==='analytics';
+  function go(next){
+    if(next!==view) {
+      setView(next);
+      if(home||next==='overview'||next==='analytics') choose(null);
+      if(window.scrollY) window.scrollTo({top:0,behavior:'instant'});
+    }
+  }
+  function inspect(row) {
+    go('list');
+    setActive(new Set(priorities));
+    choose({id:row.id,projectId:row.projectId});
+  }
+  function configure(){go('list');setSelected(null);setSettings(true);}
+  return <>
+    <Toolbar {...{view,go,light,rows,now,inspect,detail,first,unavailable,configure,toggle}}/>
       {connections.map(c => <ProjectSync key={c.id} id={c.id} client={clients.get(c.id)} onRows={onRows} onError={onError}/>)}
+    {home?<Overview {...{rows,islands,now,inspect,go,light,configure}} analytics={view==='analytics'}
+      loading={loading.length>0} errors={islands.some(p=>projects[p.id]?.error)}/>:
+    <div className={'dashboard'+(immersive?' city-view'+(expanded?' expanded-world':''):(collapsed&&!compact?' collapsed':''))}>
+    {!immersive&&!compact&&<button className="rail-switch" aria-label={collapsed?'Show sidebar':'Hide sidebar'}
+      aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}>{collapsed?'›':'‹'}</button>}
+    {!immersive&&<Sidebar attention={attention} islands={islands} active={active} onFilter={setActive} selected={selected} onSelect={choose}
+      compact={compact} view={view} onView={setView} unavailable={unavailable} settings={showForm}
+      onSettings={() => setSettings(s => !s)}/>}
+    <main className={first ? 'first-run' : undefined}><header className="page-head">
+      <h1>{first ? 'Get started' : view === 'list' ? 'Incident list' : 'Incident world'}{immersive&&<span className="world-dot">.</span>}</h1>
+      {!first && <Stats projects={connections.length} incidents={visible}/>}</header>
+
       <div className={'workspace' + (showForm || selected ? ' with-panel' : '')}>
         <section className="map-panel" aria-label="Incident workspace">
-          <div className="map-head"><h2>{first ? 'Set up the dashboard' : view === 'world' ? 'Project islands' : 'All projects'}</h2>
-            {!first && <span className="poll-label">Updates every 15s</span>}</div>
+          {!immersive&&<div className="map-head"><h2>{first ? 'Set up the dashboard' : view === 'world' ? 'Project islands' : 'All projects'}</h2>
+            {!first && <span className="poll-label">Updates every 15s</span>}</div>}
           {!first && unavailable && <Notice title="World view unavailable" message="WebGL is unavailable. Use the incident list to explore your projects."/>}
           {islands.filter(p => projects[p.id]?.error).map(p => <Notice key={p.id + projects[p.id].failedAt} kind="connection" role="alert"
             title={p.label} message={projects[p.id].error}/>)}
           <div className={'stage ' + view}>
-            <WorldView hidden={first || view !== 'world' || empty.length === islands.length} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
-              onUnavailable={() => { setUnavailable(true); setView('list'); }}/>
+            <React.Suspense fallback={view==='world'?<div className="empty-world">Loading 3D world…</div>:null}>
+            <WorldView light={light} camera={camera} labels={labels&&!expanded} hidden={first || view !== 'world' || empty.length === islands.length} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
+              onUnavailable={() => { setUnavailable(true); setView('list'); }}/></React.Suspense>
+            {immersive&&<WorldDock {...{islands,active,visible,camera,selected,expanded,setExpanded,labels,setLabels}}
+              onSelect={choose} onFilter={setActive} onList={()=>go('list')} onSettings={()=>setSettings(s=>!s)}
+              live={!loading.length && !islands.some(p=>projects[p.id]?.error)}/>}
             {first ? <div className="start-guide"><GettingStarted first/></div> : view === 'list' ?
               <IncidentList attention={attention} projects={projects} islands={islands} selected={selected} active={active} onSelect={choose} compact={compact}/> :
               <>
@@ -161,7 +224,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
                 </div>}
               </>}
           </div>
-          {!first && <footer className="map-footer"><div className="legend" aria-label="Priority legend"><QuarterMark/>
+          {!first && !immersive && <footer className="map-footer"><div className="legend" aria-label="Priority legend"><QuarterMark/>
             {priorities.map(level => <Priority key={level} level={level}/>)}</div>
             <small>{view === 'world' ? 'Drag to orbit. Scroll or pinch to zoom.' : 'Press Enter to inspect an incident.'}</small></footer>}
         </section>
@@ -169,6 +232,7 @@ export function App({makeClient = createApiClient, createRenderer}) {
           onAdd={async input => {
             await makeClient(input).listIncidents({limit: 1});
             setConnections(addConnection(input)); setSettings(false);
+            if(first && initialView==='overview') go('overview');
           }}/> : selected && <div className={'detail-wrap' + (compact ? ' bottom-sheet' : '')}>
             {detailState?.selection === selected && detailState.error && <Notice key={detailState.failedAt} kind="connection" role="alert" title="Incident unavailable" message={detailState.error}/>}
             {detail ? <DetailPanel key={selected.projectId + selected.id} incident={detail} now={now} client={clients.get(selected.projectId)}
@@ -179,5 +243,6 @@ export function App({makeClient = createApiClient, createRenderer}) {
                 <button onClick={closeDetail}>Close</button></div>}
           </div>}
       </div>
-    </main></div>;
+    </main></div>}
+  </>;
 }

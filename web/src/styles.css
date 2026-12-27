@@ -1,12 +1,12 @@
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   --body: "Hanken Grotesk", sans-serif;
   --display: "Abril Fatface", Georgia, serif;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-  --border: 1.5px solid var(--ink);
+  --border: 1px solid var(--oatDeep);
   --rule: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
-  --radius: 6px;
-  --shadow: 4px 4px 0 var(--oatDeep);
+  --radius: 7px;
+  --shadow: none;
   font-family: var(--body);
   color: var(--ink);
   background: var(--butter);
@@ -40,12 +40,12 @@ small, .count { font-variant-numeric: tabular-nums; }
 .nav-body section { border-bottom: var(--rule); padding: 1rem 0; }
 .nav-body h2 { font-size: 1.2rem; margin-bottom: .5rem; }
 .nav-body button { display: flex; align-items: center; justify-content: space-between; gap: .25rem; width: 100%; min-height: 36px; border: 0; text-align: left; padding: .35rem .65rem; border-inline-start: 3px solid transparent; border-radius: 0; overflow-wrap: anywhere; }
-.nav-body button:is([aria-pressed=true],[aria-expanded=true]) { border-inline-start-color: var(--rose); font-weight: 700; }
+.nav-body button:is([aria-pressed=true],[aria-expanded=true]) { background: color-mix(in srgb, var(--rose) 10%, var(--oat)); color: var(--rose); border-inline-start-color: var(--rose); font-weight: 700; }
 .nav-incidents { padding-inline-start: .6rem; font-size: .86rem; }
 .settings-link { margin-top: .8rem; }
 main { padding: clamp(16px,2.5vw,48px); min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: clamp(12px,2vh,24px); }
 .page-head { display: flex; align-items: end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-bottom: var(--border); padding-bottom: 1rem; }
-h1 { font-size: clamp(2.5rem,4.4vw,5.4rem); letter-spacing: -.045em; }
+h1 { font-size: clamp(2rem,3vw,3.25rem); letter-spacing: -.045em; }
 .stats { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; }
 .stats div { display: flex; flex-direction: column-reverse; }
 .stats dd { font-size: 1.4rem; line-height: 1.1; font-weight: 700; }
@@ -237,6 +237,15 @@ h1 { font-size: clamp(2.5rem,4.4vw,5.4rem); letter-spacing: -.045em; }
   .first-run .start-guide { height: auto; }
   .first-run .getting-started pre { padding: .65rem; font-size: .78rem; }
   .first-run .map-head { display: none; }
+  .first-run .connect { order: -1; }
   .first-run .connect form { padding: .8rem; }
   .first-run .getting-started li { padding-block: .25rem; }
 }
+
+h1, h2, h3 { font-family: var(--body); font-weight: 700; }
+.nav-body h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .09em; }
+.map-head h2, .section-head h2 { font-size: 1.18rem; }
+.stats div { padding-inline-start: .85rem; border-inline-start: 2px solid var(--oatDeep); }
+.stats dd { color: var(--rose); }
+button, input, select, textarea { border-color: color-mix(in srgb, var(--ink) 45%, var(--oat)); }
+.primary { background: var(--rose); color: var(--oat); }

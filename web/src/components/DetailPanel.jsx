@@ -58,6 +58,12 @@ export function DetailPanel({incident, label, onAction, onClose, client, now = D
       <details className="more"><summary>More details</summary>
         {!!more.length && <><h4>Other possible causes</h4>
           <ol className="suspects">{more.map(s => <Cause key={s.commitSha} suspect={s}/>)}</ol></>}
+        <h4>Incident timeline</h4>
+        <ol className="timeline">{[
+          ['First seen',incident.firstSeen],['Last seen',incident.lastSeen],
+          ['Analysis completed',incident.analyzedAt],['Resolved',incident.resolvedAt],
+        ].filter(([,at])=>Number.isFinite(Date.parse(at))).sort((a,b)=>Date.parse(a[1])-Date.parse(b[1]))
+          .map(([name,at])=><li key={name}>{name}<time dateTime={at}>{new Date(at).toLocaleString()}</time></li>)}</ol>
         <dl className="metadata">
           <div><dt>Error type</dt><dd><code>{errorType(incident)}</code></dd></div>
           <div><dt>Incident ID</dt><dd><code>{incident.id}</code></dd></div>

@@ -5,9 +5,9 @@ import '@fontsource/abril-fatface/latin-400.css';
 import '@fontsource/hanken-grotesk/latin-400.css';
 import '@fontsource/hanken-grotesk/latin-700.css';
 import '@astryxdesign/core/astryx.css';
-import {tokens} from './styles/tokens';
 import './styles.css';
+import "./overview.css";
+import "./world.css";
 
-for (const [name, value] of Object.entries(tokens)) document.documentElement.style.setProperty('--' + name, value);
 
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(<App initialView={location.hash==='#world'?'world':'overview'}/>);
