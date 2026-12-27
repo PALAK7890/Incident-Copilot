@@ -39,7 +39,12 @@ test('J17 healthy orders and health checks report zero errors', async t => {
   assert.equal((await health.json()).status, 'ok');
   const order = await fetch(base + '/orders/1');
   assert.equal(order.status, 200);
-  assert.equal((await order.json()).id, '1');
+  assert.deepEqual(await order.json(), { id: '1', amount: 4200, currency: 'USD', customerName: 'Guest' });
+  const member = await fetch(base + '/orders/2');
+  assert.equal(member.status, 200);
+  const registered = await member.json();
+  assert.equal(registered.customerName, 'Demo customer');
+  assert.deepEqual(registered.customer, { name: 'Demo customer' });
   assert.equal(calls, 0);
   assert.equal(getStats().sent, 0);
 });
