@@ -40,6 +40,12 @@ export function DetailPanel({incident, label, onAction, onClose, client, now = D
       <div className="incident-status"><strong>{statusLabel(incident.status)}</strong>
         <Priority level={priorityFilter(incident)}/></div>
       <IncidentStory incident={incident} label={label} now={now}/>
+      {incident.status === 'resolved' && (incident.resolutionNote || incident.fixCommitSha) &&
+        <section aria-label="Resolution">
+          <h3>Resolution</h3>
+          {incident.resolutionNote && <p>{incident.resolutionNote}</p>}
+          {incident.fixCommitSha && <p>Fix commit <code>{incident.fixCommitSha}</code></p>}
+        </section>}
       <LikelyCause incident={incident} top={suspects[0]} now={now}/>
       <History incident={incident}/>
       <section aria-label="Actions"><h3>Actions</h3>

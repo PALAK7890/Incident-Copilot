@@ -63,6 +63,20 @@ export function whereSummary(frames: Frame[]) {
   return name + ' in ' + f.file + ' at line ' + f.line;
 }
 
+// SDK paths can be relative to a service nested inside a monorepo.
+// Only expand a path when the evidence for this exact frame agrees.
+export function repositoryPath(frame: Frame, suspects: IncidentDetail['suspects']) {
+  const paths = new Set<string>();
+  for (const suspect of suspects) {
+    for (const evidence of suspect.evidence) {
+      if (!('file' in evidence) || evidence.file !== frame.file || evidence.line !== frame.line) continue;
+      const path = evidence.matchedRepoPath;
+      if (path === frame.file || path.endsWith('/' + frame.file)) paths.add(path);
+    }
+  }
+  return paths.size === 1 ? [...paths][0] : frame.file;
+}
+
 export function githubFileUrl(repo: string | null | undefined, release: string | null | undefined,
   file: string, line?: number) {
   if (!repo || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) ||

@@ -86,3 +86,26 @@ test('C20 every loading and empty branch explains itself in the correct section'
     }
   }
 });
+
+test('source links use a unique monorepo path for the same failing frame',()=>{
+  const frame={file:'src/orders.js',line:4,column:60,functionName:'getOrder'};
+  const latestEvent={...event,frames:[frame]};
+  const match=path=>suspect(1,{evidence:[{...frame,matchedRepoPath:path,fileMatched:true,lineMatched:true}]});
+  const first=match('demo/src/orders.js');
+  const view=render(panel({latestEvent,suspects:[first]}));
+  const url=()=>screen.getByRole('link',{name:'src/orders.js:4'}).href;
+  expect(url()).toBe('https://github.com/'+githubRepo+'/blob/'+event.release+'/demo/src/orders.js#L4');
+  view.rerender(panel({latestEvent,suspects:[first,match('other/src/orders.js')]}));
+  expect(url()).toBe('https://github.com/'+githubRepo+'/blob/'+event.release+'/src/orders.js#L4');
+  view.rerender(panel({latestEvent,suspects:[match('../src/orders.js')]}));
+  expect(screen.queryByRole('link')).toBeNull();
+});
+
+test('resolved incidents show the recorded fix and commit after reloading',()=>{
+  render(panel({status:'resolved',resolutionNote:'Use a guest label',fixCommitSha:'abcd123',
+    eventCount:24,lastSeen:incident().firstSeen}));
+  const fix=region('Resolution');
+  expect(fix.getByText('Use a guest label')).toBeTruthy();
+  expect(fix.getByText('abcd123')).toBeTruthy();
+  expect(screen.getByRole('region',{name:'What happened'}).textContent).toContain('24 events in under a minute.');
+});
