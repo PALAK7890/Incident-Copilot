@@ -9,7 +9,7 @@ services:
     autoDeployTrigger: 'off'
     healthCheckPath: /health
     # Free services do not run a separate pre-deploy command.
-    dockerCommand: /bin/sh -c 'node dist/src/migrate.js && exec node dist/src/server.js'
+    dockerCommand: ./start-render.sh
     envVars:
       - key: NODE_ENV
         value: production

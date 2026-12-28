@@ -19,6 +19,7 @@ ENV NODE_ENV=production PORT=3000
 COPY --from=build /app/dist/ dist/
 COPY --from=production-deps /app/node_modules/ node_modules/
 COPY db/ db/
+COPY --chmod=755 scripts/start-render.sh ./
 RUN install -d -m 0700 -o node -g node /home/node/.ssh
 USER node
 EXPOSE ${PORT}
