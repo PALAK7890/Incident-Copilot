@@ -32,3 +32,37 @@ test('D16 the migration CLI explains pgvector permissions and availability befor
     }
   }
 });
+
+test('the initial project key is accepted on a fresh database only', {
+  skip: !process.env.DATABASE_URL && 'Requires PostgreSQL',
+}, async (t) => {
+  const {default: pg} = await import('pg');
+  const {randomUUID} = await import('node:crypto');
+  const {createKey, hashKey} = await import('../src/keys.js');
+  const schema = 'bootstrap_' + randomUUID().replaceAll('-', '');
+  const url = new URL(process.env.DATABASE_URL!);
+  const db = new pg.Pool({connectionString: url.href});
+  await db.query('CREATE SCHEMA ' + schema);
+  t.after(async () => {
+    try { await db.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE'); }
+    finally { await db.end(); }
+  });
+  url.searchParams.set('options', '-c search_path=' + schema + ',public');
+  function migrate(hash: string) {
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('../src/migrate.js', import.meta.url))], {
+      encoding: 'utf8', env: {DATABASE_URL: url.href, INITIAL_PROJECT_KEY_HASH: hash}, timeout: 20000,
+    });
+    assert.ok(!result.stdout.includes(hash) && !result.stderr.includes(hash));
+    return result.status;
+  }
+  const hash = hashKey(createKey());
+  assert.equal(migrate('invalid-hash'), 1);
+  assert.equal(migrate(hash), 0);
+  const projects = () => db.query('SELECT name, api_key_hash FROM ' + schema + '.projects');
+  assert.deepEqual((await projects()).rows, [{name: 'Incident Copilot', api_key_hash: hash}]);
+  assert.equal(migrate(hashKey(createKey())), 0);
+  assert.deepEqual((await projects()).rows, [{name: 'Incident Copilot', api_key_hash: hash}]);
+  await db.query('DELETE FROM ' + schema + '.projects');
+  assert.equal(migrate(hash), 0);
+  assert.equal((await projects()).rowCount, 0);
+});

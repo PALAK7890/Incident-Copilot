@@ -135,11 +135,24 @@ The ten held-out fixtures were authored independently and frozen in `947276b` be
 
 The backend and workers run in one Node container with PostgreSQL 17 and pgvector. Serve the dashboard as a static site. On Render, use the repository [Dockerfile](Dockerfile), set the internal database URL, run migrations before starting the API and use `/health` as the health check. Set `TRUST_PROXY` to the number of trusted upstream proxy hops. On Netlify, build from the repository root with `npm ci && npm run build --workspace incident-copilot-web`, publish the dashboard workspace's generated `dist` directory, and add its HTTPS origin to the backend allowlist. [Netlify monorepos](https://docs.netlify.com/build/configure-builds/monorepos/) · [Render PostgreSQL extensions](https://render.com/docs/postgresql-extensions)
 
+### Render deployment
+
+The optional [Blueprint](render.yaml) provisions a free Docker API and a private PostgreSQL 17 database in Singapore. The database expires after 30 days and has no automated backups. Use a durable database with backups before storing production incident data. Review the frontend origin in the Blueprint before deploying a fork. Deploys are manual.
+
+For a new deployment, run the following after building. Keep the key file private, outside the repository, and enter only the printed hash as `INITIAL_PROJECT_KEY_HASH` in Render. The migration creates the initial project only on a new database. Additional projects use the normal `project:create` command.
+
+```sh
+node --input-type=module -e "import {createKey,hashKey} from './dist/src/keys.js'; import {writeFileSync} from 'node:fs'; const key=createKey(); writeFileSync(process.env.HOME+'/.incident-copilot-key',key,{flag:'wx',mode:0o600}); console.log(hashKey(key))"
+```
+
+Once the API reports healthy, connect to its HTTPS origin from the dashboard with the saved project key. Keep the key out of URLs and frontend builds.
+
 ### Runtime settings
 
 | Name | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `NODE_ENV` | Yes for production validation | `production` in the image | Validates deployment settings before opening a connection or listening. |
+| `INITIAL_PROJECT_KEY_HASH` | No | Unset | SHA-256 digest of the initial project key in lowercase hex. Read only when applying the first schema migration. |
 | `DATABASE_URL` | Yes | Unset | PostgreSQL connection string beginning with `postgres://` or `postgresql://`. |
 | `PORT` | No | `3000` | API and container health-check port, from 1 to 65535. |
 | `CORS_ORIGINS` | Yes in production | Unset | Comma-separated, exact HTTP(S) browser origins, including non-default ports. Paths, trailing slashes and wildcards are rejected in production. |

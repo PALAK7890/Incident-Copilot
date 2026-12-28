@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: incident-copilot-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: 'off'
+    healthCheckPath: /health
+    # Free services do not run a separate pre-deploy command.
+    dockerCommand: /bin/sh -c 'node dist/src/migrate.js && exec node dist/src/server.js'
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: '1'
+      - key: CORS_ORIGINS
+        value: https://incident-copilot-palak.netlify.app
+      - key: DATABASE_URL
+        fromDatabase:
+          name: incident-copilot-db
+          property: connectionString
+      - key: INITIAL_PROJECT_KEY_HASH
+        sync: false
+
+databases:
+  - name: incident-copilot-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: '17'
+    ipAllowList: []
