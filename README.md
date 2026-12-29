@@ -1,12 +1,35 @@
 # Incident Copilot
 
-Incident Copilot helps an on-call engineer answer three questions about a Node.js error: what changed, what evidence links that change to the stack, and whether the team has resolved a similar incident before. The dashboard groups repeated events, shows suspect commits with diff evidence, and keeps the resolution alongside an editable postmortem.
+Track Node.js errors from the first stack trace to a verified fix. Incident Copilot groups repeated failures, compares stack frames with GitHub changes, and keeps evidence, previous fixes and an editable postmortem together.
+
+[Open dashboard](https://incident-copilot-palak.netlify.app/) · [3D World](https://incident-copilot-palak.netlify.app/#world) · [API health](https://incident-copilot-api-ekcz.onrender.com/health) · [Local setup](#quickstart) · [Self-hosting](#deploying) · [Evaluation](#evaluation)
+
+## Live deployment
+
+| Service | Address | How to use it |
+| --- | --- | --- |
+| Frontend · Netlify | [incident-copilot-palak.netlify.app](https://incident-copilot-palak.netlify.app/) | Overview, incident list, analytics and project settings |
+| Incident map | [Open 3D World](https://incident-copilot-palak.netlify.app/#world) | Select a tower to inspect its stack and resolution |
+| Backend · Render | [incident-copilot-api-ekcz.onrender.com](https://incident-copilot-api-ekcz.onrender.com) | Copy this origin into the dashboard or SDK |
+| Health check | [GET /health](https://incident-copilot-api-ekcz.onrender.com/health) | Public. A healthy API and database return `{"status":"ok"}` |
+| Incident feed | [GET /incidents](https://incident-copilot-api-ekcz.onrender.com/incidents) | Requires a project credential |
+| Event ingestion | [POST /events](https://incident-copilot-api-ekcz.onrender.com/events) | The SDK posts JSON to this endpoint |
+
+Choose **Connect a project** in the dashboard, enter a label and use `https://incident-copilot-api-ekcz.onrender.com` as the API endpoint. Enter your private project key only in the project key field. The dashboard remembers the connection in this tab. Opening the API root or a protected link directly in a browser returns `401` without authorization.
+
+The free Render API can take a minute to wake up. Check **API health** before retrying. PostgreSQL is private and has no public connection link. The current free database expires **January 27, 2027**. Export important data before then.
+
+![Fourteen synthetic incidents in the storefront demo, with error counts above the busiest towers](web/screenshots/world-1440.png)
+
+*Local demo data.* [Mobile view](web/screenshots/world-390.png) · [Dashboard source](web/) · [Express API](src/app.ts) · [Node SDK](sdk/) · [CI](https://github.com/PALAK7890/Incident-Copilot/actions)
 
 ## Quickstart
 
-Node.js 22 is required for this quickstart. Use 22.22.2 or a later 22.x release and Docker Compose. Run these commands from the repository root:
+Use Node.js 22.22.2 or later in the 22.x series, npm and Docker Compose. Run these commands from a fresh checkout. Confirm that `.env` points to a local database before seeding.
 
 ```sh
+git clone https://github.com/PALAK7890/Incident-Copilot.git
+cd Incident-Copilot
 [ -f .env ] || cp .env.example .env
 docker compose up -d --wait db
 npm ci
@@ -16,7 +39,17 @@ npm run seed:demo -- --project-name "Local demo"
 CORS_ORIGINS=http://localhost:5173 npm start
 ```
 
-The seed prints a project ID and bearer key once when it creates the project. Save the key privately. In a second terminal, run `npm run dev --workspace incident-copilot-web`. Open `http://localhost:5173`, choose **Connect a project**, and enter a label, `http://localhost:3000`, and the project key. The 14 seeded incidents are fake. They work with the default local embedder and require no provider credentials.
+Save the API key printed when the project is first created. Rerunning the seed skips existing fixtures. The 14 example incidents work without any third-party credentials.
+
+In a second terminal, start Vite from the repository root.
+
+```sh
+npm run dev --workspace incident-copilot-web -- --strictPort
+```
+
+Open [localhost:5173](http://localhost:5173), choose **Connect a project**, enter `Local demo`, `http://localhost:3000` and the saved key. Check [local API health](http://localhost:3000/health) if the connection fails.
+
+### Send an error from Node.js
 
 For real events, configure the sender's `INCIDENT_COPILOT_KEY` with its project key and `INCIDENT_COPILOT_ENDPOINT` with the API origin. The Node SDK is linked by the npm workspace install. To use it in another application, run `npm pack --workspace incident-copilot-sdk` and install the resulting tarball there.
 
@@ -32,6 +65,36 @@ await captureException(new Error('Example checkout failure'));
 ```
 
 To investigate a GitHub repository, create a separate project with `npm run project:create -- "Checkout" OWNER/REPO`. Configure the backend's `GITHUB_TOKEN` for read access to its contents. A release SHA sent by the SDK scopes the commit search. [SDK](sdk/) · [Payments demo](demo/)
+
+### Reproduce a guest checkout incident
+
+In an isolated drill, all 24 guest requests failed while six registered orders succeeded. The health check stayed green. Incident Copilot grouped the failures into one incident. The [fix](https://github.com/PALAK7890/Incident-Copilot/commit/74c97068164023e485a9b902d482ae322e813cc9) uses `Guest` when a customer record is missing. All 30 requests passed on replay.
+
+To reproduce the fault locally, set `INCIDENT_COPILOT_KEY` to your local demo key, start the payments app and request the guest order in another terminal.
+
+```sh
+export INCIDENT_COPILOT_ENDPOINT=http://localhost:3000
+DEMO_BUG=null-deref npm start --workspace incident-copilot-payments-demo
+# In a separate terminal
+curl -i http://localhost:3001/orders/1
+```
+
+Restart the demo without `DEMO_BUG` and repeat the request. Expect HTTP 200 with `customerName` set to `Guest`. The SDK deduplicates repeated errors by default, so event counts may differ from request counts.
+
+## HTTP API
+
+Except for `GET /health`, send `Authorization: Bearer <project-key>`. Keep keys out of URLs, logs and frontend builds. Use `Content-Type: application/json` for JSON request bodies. Replace `:id` with an incident UUID.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/events` | Send a required `message` and optional `stackTrace`, `release` and `environment` |
+| GET | `/incidents` | Filter by `status`, page with `limit` and `offset` |
+| GET | `/incidents/:id` | Inspect stack frames, suspect changes and similar incidents |
+| POST | `/incidents/:id/analyze` | Request a fresh commit analysis |
+| POST | `/incidents/:id/resolve` | Save an optional `note` and `fixCommitSha` |
+| POST, GET, PUT | `/incidents/:id/postmortem` | Generate, read or edit a draft |
+| GET | `/incidents/:id/postmortem.md` | Download the draft as Markdown |
+| POST | `/incidents/:id/postmortem/issues` | Create a GitHub issue after explicit confirmation |
 
 ## Architecture
 
@@ -133,11 +196,20 @@ The ten held-out fixtures were authored independently and frozen in `947276b` be
 
 ## Deploying
 
-The backend and workers run in one Node container with PostgreSQL 17 and pgvector. Serve the dashboard as a static site. On Render, use the repository [Dockerfile](Dockerfile), set the internal database URL, run migrations before starting the API and use `/health` as the health check. Set `TRUST_PROXY` to the number of trusted upstream proxy hops. On Netlify, build from the repository root with `npm ci && npm run build --workspace incident-copilot-web`, publish the dashboard workspace's generated `dist` directory, and add its HTTPS origin to the backend allowlist. [Netlify monorepos](https://docs.netlify.com/build/configure-builds/monorepos/) · [Render PostgreSQL extensions](https://render.com/docs/postgresql-extensions)
+### Netlify frontend
+
+Build from the repository root and publish **only the generated dashboard directory** `web/dist/`. The [headers](web/public/_headers) and [SPA redirects](web/public/_redirects) ship with the build.
+
+```sh
+npm ci
+npm run build --workspace incident-copilot-web
+```
+
+Set `CORS_ORIGINS` on the API to the exact Netlify origin, with no path or trailing slash. The hosted site uses manual releases. A Git push alone does not publish the frontend.
 
 ### Render deployment
 
-The optional [Blueprint](render.yaml) provisions a free Docker API and a private PostgreSQL 17 database in Singapore. The database expires after 30 days and has no automated backups. Use a durable database with backups before storing production incident data. Review the frontend origin in the Blueprint before deploying a fork. Deploys are manual.
+The [startup script](scripts/start-render.sh) runs migrations before starting the [Docker image](Dockerfile) server and workers. Render checks `/health`. The optional [Blueprint](render.yaml) provisions a free Docker API and a private PostgreSQL 17 database in Singapore. The database expires after 30 days and has no automated backups. Use a durable database with backups before storing production incident data. Review the frontend origin in the Blueprint before deploying a fork. Deploys are manual.
 
 For a new deployment, run the following after building. Keep the key file private, outside the repository, and enter only the printed hash as `INITIAL_PROJECT_KEY_HASH` in Render. The migration creates the initial project only on a new database. Additional projects use the normal `project:create` command.
 
@@ -198,5 +270,7 @@ Use the [production Compose file](docker-compose.prod.yml) to run the API and da
 docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build --wait
 curl -fsS http://127.0.0.1:3000/health
 ```
+
+## Testing
 
 For local verification, use `npm test` with a migrated PostgreSQL database. Run `npm run typecheck --workspace incident-copilot-web`, `npm test --workspace incident-copilot-web`, and `npm run build --workspace incident-copilot-web` for the dashboard. [CI workflow](.github/workflows/ci.yml)
