@@ -238,7 +238,7 @@ The ten held-out fixtures were authored independently and frozen in `947276b` be
 
 ### Netlify frontend
 
-Build from the repository root and publish **only the generated dashboard directory** `web/dist/`. The [headers](web/public/_headers) and [SPA redirects](web/public/_redirects) ship with the build.
+Build from the repository root and set the Netlify publish directory to **web/dist/** after the dashboard build finishes. The [headers](web/public/_headers) and [SPA redirects](web/public/_redirects) ship with the build.
 
 ```sh
 npm ci
