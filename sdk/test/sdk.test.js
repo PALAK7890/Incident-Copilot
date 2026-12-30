@@ -203,3 +203,27 @@ test('J15 close preserves other listeners and detaches from replaced emitters', 
     assert.equal(other.listenerCount(name), 0);
   }
 });
+
+test('opt-in service heartbeat and exception delivery share the environment and report dependencies', async t => {
+  const { calls, config } = setup(t, {
+    service: 'checkout', environment: 'prod', dependencies: ['payments'], heartbeat: true,
+  });
+  await captureException(new Error('Checkout failed'));
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, 'https://example.invalid/api/heartbeat');
+  assert.equal(calls[0].request.redirect, 'error');
+  assert.equal(calls[0].request.headers.Authorization, 'Bearer ' + config.apiKey);
+  assert.deepEqual(calls[0].event, {service:'checkout',environment:'prod'});
+  assert.equal(calls[1].event.service, 'checkout');
+  assert.deepEqual(calls[1].event.dependencies, ['payments']);
+});
+
+test('closing a monitored SDK session stops its periodic heartbeat', t => {
+  t.mock.timers.enable({apis:['setInterval']});
+  const {calls} = setup(t, {service:'billing',heartbeat:true});
+  t.mock.timers.tick(60000);
+  assert.equal(calls.length,2);
+  close();
+  t.mock.timers.tick(60000);
+  assert.equal(calls.length,2);
+});

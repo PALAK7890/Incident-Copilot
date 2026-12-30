@@ -26,7 +26,7 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv, warn = console.
   if (!(env.CORS_ORIGINS ?? '').split(',').every(origin => exactOrigin(origin.trim()))) errors.push('CORS_ORIGINS');
   errors.push(...productionNumericErrors(env));
   if (!env.GITHUB_ISSUES_TOKEN?.trim()) warn(issuesWarning);
-  if (!env.GITHUB_TOKEN?.trim()) warn('GITHUB_TOKEN is unset. GitHub analysis will be skipped.');
+  if (!env.GITHUB_TOKEN?.trim()) warn('GITHUB_TOKEN is unset. Private GitHub repositories will be skipped.');
   const embedding = env.EMBEDDING_PROVIDER ?? 'local';
   if (embedding === 'http') {
     try { httpBase(env.EMBEDDING_BASE_URL ?? ''); } catch { errors.push('EMBEDDING_BASE_URL'); }

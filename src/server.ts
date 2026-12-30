@@ -1,3 +1,4 @@
+import {checkPulses,dispatchAlerts} from './monitor.js';
 import { issuesWarning } from './postmortem/config.js';
 import { configuredEmbedder } from './memory/embeddingClient.js';
 import { providers } from './config/provider.js';
@@ -25,9 +26,14 @@ async function start() {
   const pool = connect();
   await pool.query('SELECT 1');
 
-  const stopWorker = startWorker({ db: pool, github: token ? new GitHubClient({ token }) : undefined,
+  const stopWorker = startWorker({ db: pool, github: new GitHubClient({ token: token || "" }),
     config, llm, embedder: configuredEmbedder() });
-  if (!token && config.pollMs !== 0 && process.env.NODE_ENV !== 'production') console.log('Incident analysis disabled because GITHUB_TOKEN is unset');
+  const maintenance = config.pollMs ? setInterval(()=>{
+    void checkPulses(pool).catch(()=>console.error('Heartbeat check failed'));
+  },60000) : null;
+  const alerts = config.pollMs && process.env.ALERT_WEBHOOK_URL ? setInterval(()=>{
+    void dispatchAlerts(pool).catch(()=>console.error('Alert delivery deferred'));
+  },10000) : null;
 
   if (!apiKey && process.env.NODE_ENV !== 'production') {
     console.warn('Model ranking is disabled because no LLM key is configured.');
@@ -37,13 +43,15 @@ async function start() {
   const issuesToken = process.env.GITHUB_ISSUES_TOKEN?.trim();
   if (!issuesToken && process.env.NODE_ENV !== 'production') console.warn(issuesWarning);
   const issues = issuesToken ? new GitHubClient({token: issuesToken}) : undefined;
-  const server = createApp(pool, undefined, {issues}).listen(port, () => {
+  const server = createApp(pool, undefined, {issues,llm}).listen(port, () => {
     console.log(`Incident Copilot listening on port ${port}`);
   });
 
   pool.on('error', (error) => console.error('Idle database connection failed', error.name));
 
   function shutdown() {
+    if(maintenance)clearInterval(maintenance);
+    if(alerts)clearInterval(alerts);
     const workerStopped = stopWorker?.();
     server.close(() => void Promise.resolve(workerStopped).then(() => pool.end()));
   }

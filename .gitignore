@@ -13,3 +13,7 @@ eval/memory-report.*
 eval/recordings-embed/
 
 eval/mined/.cache/
+
+.netlify/
+incident-history*.json
+incident-copilot-backup*.json

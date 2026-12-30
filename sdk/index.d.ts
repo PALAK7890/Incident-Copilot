@@ -1,12 +1,15 @@
 export interface EventMetadata {
   release?: string;
   environment?: string;
+  service?: string;
+  dependencies?: string[];
 }
 
 export interface InitOptions extends EventMetadata {
   apiKey: string;
   endpoint: string;
   timeoutMs?: number;
+  heartbeat?: boolean;
   clock?: () => number;
   dedupeWindowMs?: number;
   maxEventsPerMinute?: number;

@@ -29,7 +29,7 @@ export function init(options = {}) {
   if (typeof options.endpoint !== 'string' || !options.endpoint.trim()) throw new Error('endpoint is required');
   const emitter = options.process ?? process;
   const sameEmitter = session?.emitter === emitter;
-  if (sameEmitter) session.delivery.close();
+  if (sameEmitter) { clearInterval(session.timer); session.delivery.close(); }
   else close();
   const exit = options.exit ?? (code => process.exit(code));
   const delivery = createDelivery({
@@ -45,6 +45,20 @@ export function init(options = {}) {
   if (!sameEmitter) {
     emitter.on('uncaughtException', uncaught);
     emitter.on('unhandledRejection', rejected);
+  }
+  if (options.heartbeat && options.service) {
+    const send = async () => {
+      try {
+        await (options.fetch ?? globalThis.fetch)(options.endpoint.trim().replace(/\/+$/, '') + '/heartbeat', {
+          method:'POST', redirect:'error',signal:AbortSignal.timeout(5000),
+          headers:{Authorization:'Bearer '+options.apiKey,'Content-Type':'application/json'},
+          body: JSON.stringify({service:options.service,environment:options.environment,release:options.release}),
+        });
+      } catch { /* Monitoring must never interrupt the host service. */ }
+    };
+    void send();
+    session.timer=setInterval(send,60000);
+    session.timer.unref?.();
   }
   lastStats = delivery.stats;
 }
@@ -76,6 +90,7 @@ export function getStats() {
 export function close() {
   if (!session) return;
   const { emitter, delivery } = session;
+  clearInterval(session.timer);
   session = undefined;
   emitter.removeListener('uncaughtException', uncaught);
   emitter.removeListener('unhandledRejection', rejected);

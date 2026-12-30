@@ -31,7 +31,7 @@ export class GitHubClient implements GitHubSource {
         ...(issue && {method: 'POST', body: JSON.stringify(issue)}),
         headers: {
           ...(issue && {'Content-Type': 'application/json'}),
-          Authorization: 'Bearer ' + this.options.token,
+          ...(this.options.token && { Authorization: 'Bearer ' + this.options.token }),
           Accept: 'application/vnd.github+json',
           'X-GitHub-Api-Version': '2022-11-28',
           'User-Agent': 'incident-copilot',

@@ -3,7 +3,10 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { recordEvent } from './incidents.js';
 import { queueIncidentAnalysis } from './analysis/state.js';
-import { hashKey } from './keys.js';
+import { authenticate, accessRoutes } from './access.js';
+import { monitoring, pulseRoute, serviceName } from './monitor.js';
+import { copilotRoutes } from './copilot.js';
+import type { LlmClient } from './llm/client.js';
 import { registerPostmortemRoutes } from './postmortem/routes.js';
 import type { IssueWriter } from './postmortem/issues.js';
 import { requestLogger, type RequestLogOptions } from './logging/request.js';
@@ -28,6 +31,7 @@ const eventBody = z.object({
   stackTrace: z.string().max(32_768).default(''),
   release: z.string().max(100).optional(),
   environment: z.string().max(50).optional(),
+  service: serviceName.optional(), dependencies: z.array(serviceName).max(12).optional(),
 });
 
 const listQuery = z.object({
@@ -40,6 +44,7 @@ const incidentFields = `id, fingerprint, message, status,
   first_seen AS "firstSeen", last_seen AS "lastSeen", event_count AS "eventCount"`;
 
 interface TrafficOptions {
+  llm?: LlmClient|null;
   issues?: IssueWriter;
   logging?: RequestLogOptions;
   limits?: ReturnType<typeof rateLimitConfig>;
@@ -49,7 +54,7 @@ interface TrafficOptions {
 }
 
 export function createApp(pool: Pool, memory = memoryConfig(),
-  {issues, logging, limits = rateLimitConfig(), clock = Date.now, corsOrigins, buckets = createTrafficLimits(limits, clock)}: TrafficOptions = {}) {
+  {issues, llm, logging, limits = rateLimitConfig(), clock = Date.now, corsOrigins, buckets = createTrafficLimits(limits, clock)}: TrafficOptions = {}) {
   const {ipFlood, authFailures, projectApi, projectEvents} = buckets;
   const app = express();
   app.disable('x-powered-by');
@@ -72,9 +77,8 @@ export function createApp(pool: Pool, memory = memoryConfig(),
     if (!auth.allowed) return rateLimited(res, 'auth', auth.retryAfterSec);
 
     const key = /^Bearer (ic_[0-9a-f]{64})$/i.exec(req.get('authorization') ?? '')?.[1];
-    const project = key && (await pool.query(
-      'SELECT id FROM projects WHERE api_key_hash = $1', [hashKey(key)],
-    )).rows[0];
+    const project = key && await authenticate(pool,key);
+    res.set('Cache-Control','private, no-store');
     if (!project) {
       const failure = authFailures.take(ip);
       if (!failure.allowed) return rateLimited(res, 'auth', failure.retryAfterSec);
@@ -82,6 +86,15 @@ export function createApp(pool: Pool, memory = memoryConfig(),
       return;
     }
     res.locals.projectId = project.id;
+    res.locals.role=project.role;
+    res.locals.actor=project.actor;
+    const route=req.path.toLowerCase().replace(/\/+$/,'');
+    const receiving=req.method==='POST' && ['/events','/heartbeat'].includes(route);
+    if ((project.role==='ingest' && !receiving) ||
+        (project.role==='viewer' && req.method!=='GET') ||
+        (project.role==='responder' && (receiving || route.endsWith('/issues')))) {
+      res.status(403).json({error:'Insufficient project access'});return;
+    }
     next();
   });
 
@@ -99,8 +112,10 @@ export function createApp(pool: Pool, memory = memoryConfig(),
     if (!await reserveDailyEvent(pool, res.locals.projectId, limits.eventsPerDay, now)) {
       return rateLimited(res, 'daily', secondsUntilNextUtcMidnight(now));
     }
-    const { message, stackTrace, release, environment } = parsed.data;
-    res.status(201).json(await recordEvent(pool, res.locals.projectId, message, stackTrace, { release, environment }, limits.retained));
+    const { message, stackTrace, ...metadata } = parsed.data;
+    const event=await recordEvent(pool, res.locals.projectId, message, stackTrace, metadata, limits.retained);
+    monitor.publish(res.locals.projectId);
+    res.status(201).json(event);
   });
 
   api.use((_req, res, next) => {
@@ -109,6 +124,9 @@ export function createApp(pool: Pool, memory = memoryConfig(),
     next();
   });
 
+  const monitor=monitoring(api,pool);
+  pulseRoute(api,pool,monitor.publish);
+  accessRoutes(api,pool);
   api.get('/incidents', async (req, res) => {
     const parsed = listQuery.safeParse(req.query);
     if (!parsed.success) {
@@ -117,7 +135,10 @@ export function createApp(pool: Pool, memory = memoryConfig(),
     }
     const { status, limit, offset } = parsed.data;
     const result = await pool.query(
-      `SELECT ${incidentFields} FROM incidents
+      `SELECT ${incidentFields},service,dependencies,environment,release,resolved_at AS "resolvedAt",
+        (SELECT coalesce(json_agg(json_build_object('at',minute,'count',hits) ORDER BY minute),'[]')
+          FROM incident_minutes WHERE incident_id=incidents.id AND minute>=now()-interval '1 hour') AS samples
+       FROM incidents
        WHERE project_id = $1 AND ($2::text IS NULL OR status = $2)
        ORDER BY last_seen DESC, id DESC LIMIT $3 OFFSET $4`,
       [res.locals.projectId, status ?? null, limit, offset],
@@ -133,6 +154,7 @@ export function createApp(pool: Pool, memory = memoryConfig(),
     next();
   });
 
+  copilotRoutes(api,pool,llm);
   registerPostmortemRoutes(api, pool, issues);
   api.get('/incidents/:id', async (req, res) => {
     const result = await pool.query(
@@ -201,6 +223,7 @@ export function createApp(pool: Pool, memory = memoryConfig(),
       res.status(404).json({ error: 'Incident not found' });
       return;
     }
+    monitor.publish(res.locals.projectId);
     res.json(result.rows[0]);
   });
 

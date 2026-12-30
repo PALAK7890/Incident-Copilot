@@ -20,3 +20,7 @@ eval/recordings-embed
 *.log
 *.pem
 *.key
+
+.netlify/
+incident-history*.json
+incident-copilot-backup*.json

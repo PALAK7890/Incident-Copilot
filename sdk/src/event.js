@@ -42,5 +42,9 @@ export function makeEvent(error, config, extra) {
     const value = extra?.[field] ?? config[field];
     if (typeof value === 'string') event[field] = redact(value, config.apiKey).slice(0, limits[field]);
   }
+  const service = extra?.service ?? config.service;
+  const dependencies = extra?.dependencies ?? config.dependencies;
+  if (service) event.service = service;
+  if (dependencies) event.dependencies = dependencies;
   return event;
 }
