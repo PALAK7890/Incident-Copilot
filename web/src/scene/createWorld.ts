@@ -385,8 +385,10 @@ export function createWorld(container: HTMLElement, options: Options) {
       }
     });
     ground.material.uniforms.extent.value = extent;
-    worldExtent = extent;
-    controls.fit(extent);
+    // Curves above connected roofs need additional headroom in the default orbit.
+    const linked = rows.some(list => list.some(row => row.dependencies?.length));
+    worldExtent = linked ? extent * 1.18 : extent;
+    controls.fit(worldExtent);
     selected = model.selection;
     setFilter(filter);
   }

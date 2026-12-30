@@ -22,6 +22,15 @@ function locateMarkers(host, world) {
   const width = host.clientWidth,
     height = host.clientHeight;
   const drawn = [];
+  // Projected markers sit above their roof anchors. Leave the actual heading,
+  // project picker and totals unobstructed as their widths change with content.
+  const stage = host.closest('.city-view');
+  const origin = host.getBoundingClientRect();
+  const blocked = Array.from(stage?.querySelectorAll('.page-head h1, .stats, .world-source') ?? [],
+    el => el.getBoundingClientRect()).filter(rect => rect.width && rect.height);
+  const overlapsHeader = ({x, y}) => blocked.some(rect =>
+    origin.left + x + 84 > rect.left && origin.left + x - 84 < rect.right &&
+    origin.top + y - 74 < rect.bottom && origin.top + y - 20 > rect.top);
   for (const tag of host.children) {
     const {project, id} = tag.dataset;
     const point = world.project(project, id);
@@ -35,6 +44,7 @@ function locateMarkers(host, world) {
       point.y > 70 &&
       point.y < height - bottom &&
       !(point.y < roomY && (width < 720 || point.x < 300 || point.x > width - 465)) &&
+      !overlapsHeader(point) &&
       drawn.length < 3 &&
       (width > 620 || !drawn.length) &&
       !drawn.some(
