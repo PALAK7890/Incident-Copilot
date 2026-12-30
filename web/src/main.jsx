@@ -1,3 +1,4 @@
+import {handleAuthCallback} from '@netlify/identity';
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {App} from './components/App';
@@ -10,4 +11,15 @@ import "./overview.css";
 import "./world.css";
 
 
-createRoot(document.getElementById('root')).render(<App initialView={location.hash==='#world'?'world':'overview'}/>);
+async function start() {
+  const callback = new URLSearchParams(location.hash.slice(1)).has('access_token');
+  if(callback){
+    try { await handleAuthCallback(); }
+    catch { /* Allow a fresh login if the provider response expired. */ }
+    finally { history.replaceState(null,'',location.pathname); }
+  }
+  createRoot(document.getElementById('root')).render(
+    <App accountCallback={callback} initialView={callback?'list':location.hash==='#world'?'world':'overview'}/>
+  );
+}
+start();

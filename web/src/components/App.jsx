@@ -53,7 +53,7 @@ export function App(props) {
   return <Workspace key={String(demo)} {...props} demo={demo} switchMode={switchMode}/>;
 }
 
-function Workspace({makeClient=createApiClient,createRenderer,initialView='world',demo,switchMode}) {
+function Workspace({makeClient=createApiClient,createRenderer,initialView='world',demo,switchMode,accountCallback=false}) {
   const [trial,setTrial]=useState(()=>demo?createDemo():null);
   const [connections,setConnections]=useState(()=>demo?[{id:'demo',label:'Storefront demo'}]:readConnections());
   const [projects, setProjects] = useState({});
@@ -62,7 +62,7 @@ function Workspace({makeClient=createApiClient,createRenderer,initialView='world
     const clock = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(clock);
   }, []);
-  const [settings, setSettings] = useState(false);
+  const [settings, setSettings] = useState(accountCallback && !demo);
   const [view, setView] = useState(demo?'world':initialView), [unavailable, setUnavailable] = useState(false);
   const [active, setActive] = useState(() => new Set(priorities));
   const [selected, setSelected] = useState(null), [detailState, setDetailState] = useState(null);
@@ -258,7 +258,7 @@ function Workspace({makeClient=createApiClient,createRenderer,initialView='world
           onAdd={async input => {
             await makeClient(input).listIncidents({limit: 1});
             setConnections(addConnection(input)); setSettings(false);
-            if(first && initialView==='overview') go('overview');
+            if(input.account || (first && initialView==='overview')) go('overview');
           }}/> : selected && <div className={'detail-wrap' + (compact ? ' bottom-sheet' : '')}>
             {detailState?.selection === selected && detailState.error && <Notice key={detailState.failedAt} kind="connection" role="alert" title="Incident unavailable" message={detailState.error}/>}
             {detail ? <DetailPanel key={selected.projectId + selected.id} incident={detail} now={now} client={clients.get(selected.projectId)}

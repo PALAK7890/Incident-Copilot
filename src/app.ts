@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { recordEvent } from './incidents.js';
 import { queueIncidentAnalysis } from './analysis/state.js';
-import { authenticate, accessRoutes } from './access.js';
+import { authenticate, accessRoutes, githubLogin } from './access.js';
 import { monitoring, pulseRoute, serviceName } from './monitor.js';
 import { copilotRoutes } from './copilot.js';
 import type { LlmClient } from './llm/client.js';
@@ -73,6 +73,11 @@ export function createApp(pool: Pool, memory = memoryConfig(),
     const ip = normalizeIp(req.ip);
     const flood = ipFlood.take(ip);
     if (!flood.allowed) return rateLimited(res, 'ip', flood.retryAfterSec);
+    next();
+  });
+  githubLogin(api,pool);
+  api.use(async (req,res,next)=>{
+    const ip=normalizeIp(req.ip);
     const auth = authFailures.peek(ip);
     if (!auth.allowed) return rateLimited(res, 'auth', auth.retryAfterSec);
 
@@ -158,7 +163,7 @@ export function createApp(pool: Pool, memory = memoryConfig(),
   registerPostmortemRoutes(api, pool, issues);
   api.get('/incidents/:id', async (req, res) => {
     const result = await pool.query(
-      `SELECT ${incidentFields}, (SELECT status FROM postmortems WHERE incident_id=incidents.id) AS "postmortemStatus",
+      `SELECT ${incidentFields}, fix_proposal AS "fixProposal", (SELECT status FROM postmortems WHERE incident_id=incidents.id) AS "postmortemStatus",
        (SELECT github_repo FROM projects WHERE projects.id=incidents.project_id) AS "githubRepo", analysis_status AS "analysisStatus",
        analysis_error AS "analysisError", analyzed_at AS "analyzedAt",
        llm_status AS "llmStatus", llm_error AS "llmError", llm_summary AS "llmSummary",

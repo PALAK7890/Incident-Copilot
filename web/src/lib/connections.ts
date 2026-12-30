@@ -6,7 +6,7 @@ export const maskKey = (key: string) => '••••' + (key.length > 4 ? key.s
 function validated(input: Omit<Connection, 'id'>) {
   const label = input.label.trim(), apiKey = input.apiKey.trim();
   if (!label || !apiKey) throw new Error('Enter a project label, endpoint and key.');
-  return {label, endpoint: normalizeEndpoint(input.endpoint), apiKey};
+  return {label, endpoint: normalizeEndpoint(input.endpoint), apiKey, ...(input.account === true && {account:true})};
 }
 
 export function readConnections(): Connection[] {

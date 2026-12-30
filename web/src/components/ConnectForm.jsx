@@ -1,3 +1,4 @@
+import {GitHubAccount} from './GitHubAccount';
 import React, { useState } from 'react';
 import { normalizeEndpoint } from '../lib/api';
 import {Notice} from './Notice';
@@ -20,7 +21,8 @@ export function ConnectForm({connections, onAdd, onRemove, onClose}) {
   return <section className="panel connect" aria-labelledby="connections-title">
     <div className="section-head"><h2 id="connections-title">Projects</h2>
       {onClose && <button onClick={onClose} aria-label="Close project settings">Close</button>}</div>
-    {connections.length > 0 && <ul className="project-list">{connections.map(c =>
+    <GitHubAccount connection={connections.find(c=>c.account)} onAdd={onAdd} onRemove={onRemove}/>
+    {connections.length > 0 && <ul className="project-list">{connections.filter(c=>!c.account).map(c =>
       <li key={c.id}><div><strong>{c.label}</strong><small>{maskKey(c.apiKey)}</small></div>
         <button aria-label={'Disconnect ' + c.label} onClick={() => onRemove(c.id)}>Disconnect</button></li>)}</ul>}
     {connections.length < 6 && <form onSubmit={submit} noValidate>

@@ -80,7 +80,7 @@ export interface IncidentDetail extends Incident {
     environment: string | null;
   } | null;
 }
-export interface Connection { id: string; label: string; endpoint: string; apiKey: string }
+export interface Connection { account?: boolean; id: string; label: string; endpoint: string; apiKey: string }
 interface Island { id: string; label: string; incidents: Incident[] }
 export interface Selection { projectId: string; id: string }
 export interface WorldModel { islands: Island[]; detail: IncidentDetail | null; selection: Selection | null }

@@ -195,3 +195,76 @@ test(
     }
   },
 );
+
+test('GitHub sessions require a verified provider and inherit expiry and revocation',database,async t=>{
+  const f=await incidentFixture(t);
+  const owner=await f.project();
+  const grant=await (await f.request('/access/keys',owner,'POST',{name:'Dev',role:'viewer',days:1})).json();
+  const saved=process.env.NETLIFY_IDENTITY_ORIGIN;
+  process.env.NETLIFY_IDENTITY_ORIGIN='https://example.netlify.app';
+  t.after(()=>{if(saved)process.env.NETLIFY_IDENTITY_ORIGIN=saved;else delete process.env.NETLIFY_IDENTITY_ORIGIN;});
+  const original=globalThis.fetch;
+  let provider='email';
+  t.mock.method(globalThis,'fetch',async(url:string,options:RequestInit)=>{
+    if(url.startsWith(f.base))return original(url,options);
+    assert.equal(url,'https://example.netlify.app/.netlify/identity/user');
+    assert.equal(new Headers(options.headers).get('authorization'),'Bearer example.identity.signature');
+    assert.equal(options.redirect,'error');
+    return Response.json({id:'b4d47201-c314-4d1e-bfaf-0feba086ebcc',app_metadata:{provider}});
+  });
+  const login=(key?:string)=>f.request('/auth/github','example.identity.signature','POST',{key});
+  assert.equal((await login(owner)).status,403);
+  provider='github';
+  assert.equal((await login()).status,401);
+  const bound=await login(grant.apiKey);
+  assert.equal(bound.status,200);
+  const first=(await bound.json()).apiKey;
+  assert.equal((await f.request('/events',first,'POST',event)).status,403);
+  const next=(await (await login()).json()).apiKey;
+  assert.equal((await f.request('/access',first)).status,401);
+  assert.equal((await (await f.request('/access',next)).json()).role,'viewer');
+  await f.request('/auth/logout',next,'POST');
+  assert.equal((await f.request('/access',next)).status,401);
+  const third=(await (await login()).json()).apiKey;
+  await f.db.query("UPDATE github_accounts SET expires_at=now()-interval '1 minute'");
+  assert.equal((await f.request('/access',third)).status,401);
+  const last=(await (await login()).json()).apiKey;
+  await f.request('/access/keys/'+grant.id+'/revoke',owner,'POST');
+  assert.equal((await f.request('/access',last)).status,401);
+  assert.equal((await login()).status,401);
+});
+
+test('a model proposes code but only an authorized reviewer can approve the current revision', database, async t=>{
+  let calls=0;
+  const f=await incidentFixture(t,undefined,{limits:unlimited,llm:{async complete(){
+    calls++;
+    return JSON.stringify({replacement:"const name = user?.name ?? 'Guest';",reason:'Handle guests',test:'Try a missing user.'});
+  }}});
+  const owner=await f.project(),other=await f.project();
+  const viewer=await (await f.request('/access/keys',owner,'POST',{name:'Read only',role:'viewer',days:1})).json();
+  const {incidentId}=await (await f.request('/events',owner,'POST',event)).json();
+  const route='/incidents/'+incidentId+'/fix';
+  const suggest=(key:string,original='const name = user.name;')=>f.request(route,key,'POST',{original});
+  assert.equal((await suggest(other)).status,404);
+  assert.equal((await suggest(owner,owner)).status,400);
+  assert.equal((await suggest(viewer.apiKey)).status,403);
+  assert.equal(calls,0);
+  const revision=await suggest(owner);
+  assert.equal(revision.status,201);
+  const first=await revision.json();
+  assert.equal(first.status,'pending');
+  assert.equal((await suggest(owner)).status,409);
+  const review=(key:string,id:string,status='approved')=>f.request(route+'/review',key,'POST',{id,status});
+  assert.equal((await review(viewer.apiKey,first.id)).status,403);
+  assert.equal((await review(other,first.id)).status,409);
+  assert.equal((await review(owner,first.id,'rejected')).status,200);
+  const second=await (await suggest(owner)).json();
+  assert.equal((await review(owner,first.id)).status,409);
+  assert.equal((await review(owner,second.id)).status,200);
+  assert.equal((await review(owner,second.id,'rejected')).status,409);
+  const current=await f.detail(owner,incidentId);
+  assert.equal(current.fixProposal.reviewedBy,'Owner');
+  assert.equal(current.fixProposal.status,'approved');
+  assert.equal(current.status,'open');
+  assert.equal(calls,2);
+});

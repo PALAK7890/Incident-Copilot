@@ -29,8 +29,12 @@ The free Render API can take a minute to wake up. Check **API health** before re
 
 1. **Run a drill.** Open the [interactive demo](https://incident-copilot-palak.netlify.app/#demo). Select the checkout incident, ask Copilot for a likely cause, resolve it and generate a postmortem. The demo keeps its data in memory. Resetting it or leaving the demo discards changes and preserves your saved connections.
 2. **Replay a failure.** Choose **Replay** and press **Play** or drag the time slider. Switch between the 2D service map and 3D towers. A browser without WebGL can use the map and incident list. Arrows follow declared dependencies within the selected project and environment. A dependency without incidents still appears on the 2D map.
-3. **Investigate a connected project.** Choose an incident and open **Ask Copilot**. Evidence mode uses recorded stack frames, commit matches and earlier fixes. The optional model review sends the question, recent chat and incident evidence to the backend's configured provider. Review source citations before acting. Each project gets at most 20 chat model requests per UTC day. Missing credentials, invalid citations and exhausted budgets fall back to recorded evidence.
+3. **Investigate a connected project.** Choose an incident and open **Ask Copilot**. Evidence mode uses recorded stack frames, commit matches and earlier fixes. The optional model review sends the question, recent chat and incident evidence to the backend's configured provider. Review source citations before acting. Chat and code fixes share 20 requests per project per UTC day. Missing credentials, invalid citations and exhausted budgets fall back to recorded evidence.
 4. **Watch services.** Open **Monitor** for the current and previous minute, recent alerts and heartbeat status. Project owners can also manage credentials, connect a repository and export history here.
+
+### Review a proposed fix
+
+Open an unresolved incident and choose **AI code fix**. Paste a short snippet without secrets. **Generate fix** sends it with incident evidence to the configured model. Compare the replacement to the original and inspect the suggested regression test. Owners and responders can approve or reject the current version. Approval enables copying and records the reviewer in the audit log. The application never executes the code, writes to GitHub or closes the incident as part of approval. Test the change in your repository. To try the workflow offline, open checkout in the interactive demo and choose **Example fix**.
 
 ## Quickstart
 
@@ -98,10 +102,14 @@ Restart the demo without `DEMO_BUG` and repeat the request. Expect HTTP 200 with
 
 ## HTTP API
 
-Except for `GET /health`, send `Authorization: Bearer <project-key>`. Keep keys out of URLs, logs and frontend builds. Use `Content-Type: application/json` for JSON request bodies. Replace `:id` with an incident UUID.
+For project routes, send `Authorization: Bearer <project-key>`. Keep keys out of URLs, logs and frontend builds. Use `Content-Type: application/json` for JSON request bodies. Replace `:id` with an incident UUID.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| POST | `/auth/github` | Exchange a Netlify Identity bearer token verified against the configured site. Include a project `key` on the first sign-in |
+| POST | `/auth/logout` | Invalidate the session key |
+| POST | `/incidents/:id/fix` | Submit `original` code of up to 4,000 characters for review |
+| POST | `/incidents/:id/fix/review` | Submit the proposal `id` and a `status` of `approved` or `rejected` |
 | POST | `/events` | Send a required `message` and optional `stackTrace`, `release`, `environment`, `service` and `dependencies` |
 | POST | `/heartbeat` | Report a service heartbeat with optional environment and release |
 | GET | `/monitor`, `/stream` | Read rates, heartbeats and alerts, or subscribe to authenticated server-sent events |
@@ -189,7 +197,7 @@ node --env-file-if-exists=.env dist/src/restore-history.js /private/incident-his
 - Ranking is restricted to the configured repository and commit window. Stack matches take priority. Manifest and configuration changes compete for the remaining slots. Changes outside those rules can still cause incidents that this shortlist misses.
 - The local embedder measures token overlap. Different wording for the same failure can reduce recall. The benchmark uses small synthetic fixture sets, so results have wide uncertainty and do not estimate accuracy on a production service.
 - Per-minute rate limits are held in process memory. Adding API replicas increases the combined per-minute allowance. The database-backed daily event quota remains per project.
-- Named keys authenticate callers within a project. There is no single sign-on or password-based account system.
+- GitHub accounts link to one project credential at a time. A new login replaces the prior eight-hour session. Expired or revoked grants stop working immediately.
 
 ## Evaluation
 
@@ -247,9 +255,17 @@ npm run build --workspace incident-copilot-web
 
 Set `CORS_ORIGINS` on the API to the exact Netlify origin, with no path or trailing slash. The hosted site uses manual releases. A Git push alone does not publish the frontend.
 
+### GitHub accounts and Groq
+
+Enable Identity and its GitHub provider under **Registration → External providers** in the Netlify dashboard. Set the backend variable `NETLIFY_IDENTITY_ORIGIN` to your exact HTTPS Netlify site origin. Build the dashboard with `VITE_ACCOUNT_API` set to the trusted API origin. Choose **Connect a project → Sign in with GitHub**. Check the account shown before linking a personal key. Future logins inherit the same permissions. Granting repository access is a separate operation.
+
+On Render, set `LLM_PROVIDER=groq` and save `GROQ_API_KEY` as a server secret. Redeploy and select model review on a connected incident. Look for **Model review** and sources in the response. The demo is simulated. Without credentials, chat uses stored evidence and live fix generation is unavailable.
+
 ### Render deployment
 
 The [startup script](scripts/start-render.sh) runs migrations before starting the [Docker image](Dockerfile) server and workers. Render checks `/health`. The optional [Blueprint](render.yaml) provisions a free Docker API and a private PostgreSQL 17 database in Singapore. The database expires after 30 days and has no automated backups. Use a durable database with backups before storing production incident data. Review the frontend origin in the Blueprint before deploying a fork. Deploys are manual.
+
+For Neon, use an SSL-enabled PostgreSQL connection string in `DATABASE_URL`. The startup migration checks pgvector. Keep the old database available until you verify the imported data and permissions. The [Neon Free plan](https://neon.com/docs/introduction/plans#instant-restore) automatically retains up to six hours of recovery history, limited to 1 GB of changes. Keep separate exports for longer retention. A history import recreates access credentials and excludes OAuth bindings. Use a full PostgreSQL migration to preserve them.
 
 For a new deployment, run the following after building. Keep the key file private, outside the repository, and enter only the printed hash as `INITIAL_PROJECT_KEY_HASH` in Render. The migration creates the initial project only on a new database. Additional projects use the normal `project:create` command.
 
@@ -278,6 +294,7 @@ Once the API reports healthy, connect to its HTTPS origin from the dashboard wit
 | `RETENTION_DAYS` | No | `90` | Age since resolution before event pruning. Zero disables the retention pass. |
 | `LOG_LEVEL` | No | `info` | JSON request and unhandled-error logs. Use `silent` to suppress them. |
 | `RATE_LIMIT_MAX_KEYS` | No | `10000` | Maximum tracked identities in each in-memory limiter, minimum 1. |
+| `NETLIFY_IDENTITY_ORIGIN` | No | Unset | Trusted Netlify origin for GitHub session verification. Leave unset to disable account login. |
 | `GITHUB_TOKEN` | No | Unset | Fine-grained read access for private repositories and authenticated GitHub queries. Public reads can run anonymously. |
 | `ALERT_PROJECT_ID` | No | Unset | Project UUID shown under Monitor for the owner. Restricts outbound alerts to that project. |
 | `ALERT_WEBHOOK_URL` | No | Unset | Private HTTPS Slack or Discord webhook. Set only on the server. |

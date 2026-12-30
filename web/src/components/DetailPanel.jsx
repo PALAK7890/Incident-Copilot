@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {FixReview} from './FixReview';
 import {IncidentStory,errorType} from './IncidentStory';
 import {Cause,History,LikelyCause} from './Causes';
 import {statusLabel,suspectsReason} from '../lib/plain';
@@ -48,6 +49,7 @@ export function DetailPanel({incident, label, onAction, onClose, client, now = D
         </section>}
       <LikelyCause incident={incident} top={suspects[0]} now={now}/>
       <History incident={incident}/>
+      {client?.suggestFix && <FixReview incident={incident} demo={client.demo} onAction={onAction}/>}
       <section aria-label="Actions"><h3>Actions</h3>
       {incident.status !== 'resolved' && <div className="resolution-fields">
         <label>What fixed it? (optional)<textarea value={note} maxLength={1000} rows={2}

@@ -18,7 +18,7 @@ async function fixture(t: TestContext, logging: RequestLogOptions = {}, healthEr
   const db = {
     async query(sql: string, params: unknown[] = []) {
       if (sql === 'SELECT 1' && healthError) throw healthError;
-      if (sql.includes('FROM projects WHERE api_key_hash')) {
+      if (sql.includes('api_key_hash') && sql.includes('project_access')) {
         return {rows: params[0] === hashKey(key) ? [{id: project}] : []};
       }
       if (sql.includes('p.github_repo AS repo')) {

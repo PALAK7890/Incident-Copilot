@@ -80,3 +80,20 @@ test('map includes each downstream service once and isolates projects and enviro
   expect(screen.queryByText('billing')).toBeNull();
   expect(screen.getByRole('button', { name: 'smtp · 3 events' })).toBeTruthy();
 });
+
+test('the simulated checkout fix needs explicit approval before copying and keeps the incident open', async () => {
+  const {FixReview} = await import('../src/components/FixReview');
+  const demo = createDemo();
+  const action = vi.fn((operation,data) => demo[operation]('checkout',data));
+  const panel = async () => <FixReview incident={await demo.getIncident('checkout')} demo onAction={action}/>;
+  const {rerender} = render(await panel());
+  fireEvent.click(screen.getByText('Example fix'));
+  fireEvent.click(screen.getByRole('button',{name:'Review simulated fix'}));
+  rerender(await panel());
+  expect(screen.queryByText('Copy approved code')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Approve fix'}));
+  expect(action).toHaveBeenLastCalledWith('reviewFix',{id:'checkout',status:'approved'});
+  rerender(await panel());
+  expect(screen.getByRole('button',{name:'Copy approved code'})).toBeTruthy();
+  expect((await demo.getIncident('checkout')).status).toBe('open');
+});

@@ -135,6 +135,13 @@ export function createDemo(start = Date.now()) {
       get(id).analyzedAt = new Date().toISOString();
       return { analysisStatus: 'done' };
     },
+    suggestFix: async id => {
+      get(id).fixProposal = {id, status:'pending', original:'const name = order.customer.name;',
+        replacement:"const name = order.customer?.name ?? 'Guest';", reason:'Guest orders have no customer object.',
+        test:"expect(displayName({})).toBe('Guest');"};
+    },
+    reviewFix: async (id,{status}) => Object.assign(get(id).fixProposal,
+      {status,reviewedBy:'Demo responder',reviewedAt:new Date().toISOString()}),
     ask: async (id, question) => {
       const row = get(id),
         [, , , , file, cause, fix] = cases[rows.indexOf(row)];

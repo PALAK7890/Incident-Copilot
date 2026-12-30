@@ -9,6 +9,10 @@ const messages = {
   repository_not_found: 'Could not verify that public GitHub repository.',
   linked: 'This project already has a repository.',
   not_found: 'Incident not found.',
+  invalid_fix: 'Provide up to 4,000 characters of code without secrets.',
+  stale_fix: 'The proposal changed or this incident was resolved. Refresh the incident.',
+  unavailable_model: 'The server has no AI provider configured.',
+  invalid_reply: 'No usable change was returned. Try a smaller snippet.',
   conflict: 'Analysis is already running',
   rate_limited: 'Too many requests. Try again shortly.',
   server: 'The incident service is unavailable.',
@@ -115,6 +119,12 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
           throw new ApiError(payload.error as keyof typeof draftErrors, undefined, version, validIssue(issue) ? issue : undefined);
         }
       }
+      if(path.includes('/fix')) {
+        if(res.status===400) throw new ApiError('invalid_fix');
+        if(res.status===409) throw new ApiError('stale_fix');
+        if(res.status===503) throw new ApiError('unavailable_model');
+        if(res.status===502) throw new ApiError('invalid_reply');
+      }
       if(path==='/access/repository'){
         if(res.status===404)throw new ApiError('repository_not_found');
         if(res.status===409)throw new ApiError('linked');
@@ -138,6 +148,9 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
   return {
     listIncidents,
     subscribe:(notify:()=>void)=>subscribe(endpoint,options.apiKey,transport,notify),
+    logout:()=>request('/auth/logout','POST'),
+    suggestFix:(id:string,original:string)=>request(path(id)+'/fix','POST',{original}),
+    reviewFix:(id:string,choice:object)=>request(path(id)+'/fix/review','POST',choice),
     monitor:()=>request('/monitor'),
     access:()=>request('/access'),
     grant:(name:string,role:string,days:number)=>request('/access/keys','POST',{name,role,days}),

@@ -3,16 +3,89 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { createKey, hashKey } from './keys.js';
 import { inTransaction } from './db.js';
+import { createRateLimiter } from './ratelimit/bucket.js';
+import { rateLimited } from './ratelimit/http.js';
 import { redactSecrets } from './redact.js';
 
+// Resolve the original grant on every request so revocation and expiry also end a login.
 export async function authenticate(db: Pool, key: string) {
   const { rows } = await db.query(
-    `SELECT id,'admin' AS role,'Owner' AS actor FROM projects WHERE api_key_hash=$1
-     UNION ALL SELECT project_id,role,name FROM project_access
-       WHERE key_hash=$1 AND revoked_at IS NULL AND expires_at>now()`,
+    `WITH credential AS (
+       SELECT $1::text AS digest, NULL::text AS actor
+       UNION ALL SELECT credential_hash, 'GitHub ' || identity_id FROM github_accounts
+       WHERE session_hash=$1 AND expires_at>now()
+     )
+     SELECT id,'admin' AS role,coalesce(actor,'Owner') AS actor FROM projects
+       JOIN credential ON api_key_hash=digest
+     UNION ALL SELECT project_id,role,coalesce(actor,name) FROM project_access
+       JOIN credential ON key_hash=digest WHERE revoked_at IS NULL AND expires_at>now()`,
     [hashKey(key)],
   );
   return rows[0];
+}
+
+const signIn = z.strictObject({
+  key: z
+    .string()
+    .regex(/^ic_[a-f0-9]{64}$/)
+    .optional(),
+});
+const githubUser = z.object({ id: z.uuid(), app_metadata: z.object({ provider: z.literal('github') }) });
+
+export function githubLogin(api: Router, db: Pool) {
+  const attempts = createRateLimiter({ limit: 12, maxKeys: 10000, clock: Date.now });
+  api.post('/auth/github', express.json({ limit: '1kb' }), async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const limit = attempts.take(req.ip ?? 'unknown');
+    if (!limit.allowed) return rateLimited(res, 'auth', limit.retryAfterSec);
+    const origin = process.env.NETLIFY_IDENTITY_ORIGIN;
+    if (!origin || !/^https:\/\/[a-z0-9-]+\.netlify\.app$/.test(origin)) return void res.sendStatus(503);
+    const input = signIn.safeParse(req.body);
+    if (!input.success) return void res.sendStatus(400);
+    const authorization = req.get('authorization');
+    if (!authorization || !/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authorization))
+      return void res.sendStatus(403);
+    // Trust only the site's verified profile, never a decoded browser claim or email.
+    let identity: string;
+    try {
+      const response = await fetch(origin + '/.netlify/identity/user', {
+        headers: { authorization },
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) return void res.sendStatus(403);
+      identity = githubUser.parse(await response.json()).id;
+    } catch {
+      return void res.sendStatus(403);
+    }
+    const { key } = input.data;
+    const session = createKey();
+    const {
+      rows: [project],
+    } = await db.query(
+      `WITH credential AS (SELECT coalesce($2::text,
+        (SELECT credential_hash FROM github_accounts WHERE identity_id=$1)) AS digest),
+      valid AS (
+        SELECT id,digest FROM projects JOIN credential ON api_key_hash=digest
+        UNION ALL SELECT project_id,digest FROM project_access JOIN credential ON key_hash=digest
+          WHERE role<>'ingest' AND revoked_at IS NULL AND expires_at>now()
+      ), issued AS (
+        INSERT INTO github_accounts(identity_id,credential_hash,session_hash,expires_at)
+        SELECT $1,digest,$3,now()+interval '8 hours' FROM valid
+        ON CONFLICT(identity_id) DO UPDATE SET credential_hash=excluded.credential_hash,
+          session_hash=excluded.session_hash, expires_at=excluded.expires_at RETURNING credential_hash
+      ) SELECT name FROM projects JOIN valid USING(id) JOIN issued ON credential_hash=digest`,
+      [identity, key ? hashKey(key) : null, hashKey(session)],
+    );
+    if (!project) return void res.sendStatus(401);
+    res.json({ apiKey: session, label: project.name });
+  });
+  api.post('/auth/logout', async (req, res) => {
+    const token = req.get('authorization')?.match(/^Bearer (ic_[a-f0-9]{64})$/)?.[1];
+    if (token)
+      await db.query('UPDATE github_accounts SET session_hash=NULL WHERE session_hash=$1', [hashKey(token)]);
+    res.json({ ok: true });
+  });
 }
 
 export async function audit(db: PoolClient | Pool, project: string, actor: string, action: string) {
