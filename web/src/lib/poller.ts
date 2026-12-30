@@ -50,7 +50,7 @@ export function createPoller(fn: () => Promise<unknown>, {
   document.addEventListener('visibilitychange', visibility);
   if (immediate) void run();
   else schedule();
-  return {stop() {
+  return {refresh:visibility,stop() {
     stopped = true;
     clearTimeout(timer);
     document.removeEventListener('visibilitychange', visibility);

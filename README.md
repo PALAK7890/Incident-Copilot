@@ -2,17 +2,19 @@
 
 Track Node.js errors from the first stack trace to a verified fix. Incident Copilot groups repeated failures, compares stack frames with GitHub changes, and keeps evidence, previous fixes and an editable postmortem together.
 
-[Open dashboard](https://incident-copilot-palak.netlify.app/) · [3D World](https://incident-copilot-palak.netlify.app/#world) · [API health](https://incident-copilot-api-ekcz.onrender.com/health) · [Local setup](#quickstart) · [Self-hosting](#deploying) · [Evaluation](#evaluation)
+[Try the interactive demo](https://incident-copilot-palak.netlify.app/#demo) · [Open dashboard](https://incident-copilot-palak.netlify.app/) · [3D World](https://incident-copilot-palak.netlify.app/#world) · [API health](https://incident-copilot-api-ekcz.onrender.com/health) · [Local setup](#quickstart) · [Self-hosting](#deploying) · [Evaluation](#evaluation)
 
 ## Live deployment
 
 | Service | Address | How to use it |
 | --- | --- | --- |
 | Frontend · Netlify | [incident-copilot-palak.netlify.app](https://incident-copilot-palak.netlify.app/) | Overview, incident list, analytics and project settings |
+| Interactive demo | [Start a storefront drill](https://incident-copilot-palak.netlify.app/#demo) | Six services, 630 simulated events, no credentials required |
 | Incident map | [Open 3D World](https://incident-copilot-palak.netlify.app/#world) | Select a tower to inspect its stack and resolution |
 | Backend · Render | [incident-copilot-api-ekcz.onrender.com](https://incident-copilot-api-ekcz.onrender.com) | Copy this origin into the dashboard or SDK |
 | Health check | [GET /health](https://incident-copilot-api-ekcz.onrender.com/health) | Public. A healthy API and database return `{"status":"ok"}` |
 | Incident feed | [GET /incidents](https://incident-copilot-api-ekcz.onrender.com/incidents) | Requires a project credential |
+| Monitoring | [GET /monitor](https://incident-copilot-api-ekcz.onrender.com/monitor) · [GET /stream](https://incident-copilot-api-ekcz.onrender.com/stream) | Authenticated metrics, alerts and live refreshes |
 | Event ingestion | [POST /events](https://incident-copilot-api-ekcz.onrender.com/events) | The SDK posts JSON to this endpoint |
 
 Choose **Connect a project** in the dashboard, enter a label and use `https://incident-copilot-api-ekcz.onrender.com` as the API endpoint. Enter your private project key only in the project key field. The dashboard remembers the connection in this tab. Opening the API root or a protected link directly in a browser returns `401` without authorization.
@@ -22,6 +24,13 @@ The free Render API can take a minute to wake up. Check **API health** before re
 ![Fourteen synthetic incidents in the storefront demo, with error counts above the busiest towers](web/screenshots/world-1440.png)
 
 *Local demo data.* [Mobile view](web/screenshots/world-390.png) · [Dashboard source](web/) · [Express API](src/app.ts) · [Node SDK](sdk/) · [CI](https://github.com/PALAK7890/Incident-Copilot/actions)
+
+## Explore the dashboard
+
+1. **Run a drill.** Open the [interactive demo](https://incident-copilot-palak.netlify.app/#demo). Select the checkout incident, ask Copilot for a likely cause, resolve it and generate a postmortem. The demo keeps its data in memory. Resetting it or leaving the demo discards changes and preserves your saved connections.
+2. **Replay a failure.** Choose **Replay** and press **Play** or drag the time slider. Switch between the 2D service map and 3D towers. A browser without WebGL can use the map and incident list. Arrows follow declared dependencies within the selected project and environment. A dependency without incidents still appears on the 2D map.
+3. **Investigate a connected project.** Choose an incident and open **Ask Copilot**. Evidence mode uses recorded stack frames, commit matches and earlier fixes. The optional model review sends the question, recent chat and incident evidence to the backend's configured provider. Review source citations before acting. Each project gets at most 20 chat model requests per UTC day. Missing credentials, invalid citations and exhausted budgets fall back to recorded evidence.
+4. **Watch services.** Open **Monitor** for the current and previous minute, recent alerts and heartbeat status. Project owners can also manage credentials, connect a repository and export history here.
 
 ## Quickstart
 
@@ -51,7 +60,7 @@ Open [localhost:5173](http://localhost:5173), choose **Connect a project**, ente
 
 ### Send an error from Node.js
 
-For real events, configure the sender's `INCIDENT_COPILOT_KEY` with its project key and `INCIDENT_COPILOT_ENDPOINT` with the API origin. The Node SDK is linked by the npm workspace install. To use it in another application, run `npm pack --workspace incident-copilot-sdk` and install the resulting tarball there.
+For real events, configure the sender's `INCIDENT_COPILOT_KEY` with a dedicated ingestion key and `INCIDENT_COPILOT_ENDPOINT` with the API origin. The Node SDK is linked by the npm workspace install. To use it in another application, run `npm pack --workspace incident-copilot-sdk` and install the resulting tarball there.
 
 ```js
 import { init, captureException } from 'incident-copilot-sdk';
@@ -60,11 +69,17 @@ init({
   apiKey: process.env.INCIDENT_COPILOT_KEY,
   endpoint: process.env.INCIDENT_COPILOT_ENDPOINT,
   release: process.env.RELEASE,
+  service: 'checkout',
+  environment: 'production',
+  dependencies: ['payments', 'identity'],
+  heartbeat: true,
 });
 await captureException(new Error('Example checkout failure'));
 ```
 
-To investigate a GitHub repository, create a separate project with `npm run project:create -- "Checkout" OWNER/REPO`. Configure the backend's `GITHUB_TOKEN` for read access to its contents. A release SHA sent by the SDK scopes the commit search. [SDK](sdk/) · [Payments demo](demo/)
+Use a stable service name of 1–48 letters, digits, dots, underscores or hyphens, starting with a letter or digit. Supply up to 12 downstream service names. With a service name, grouping includes the service and environment. Heartbeats are optional and run once a minute until the SDK closes.
+
+Under **Monitor**, an owner can link one public GitHub repository to an unbound project. The API verifies its visibility before saving the binding. Anonymous reads are subject to GitHub rate limits. On servers with GitHub credentials, the operator controls repository binding. For a private repository, create a separate project with `npm run project:create -- "Checkout" OWNER/REPO`. Configure the backend's `GITHUB_TOKEN` for read access to its contents. A release SHA sent by the SDK scopes the commit search. [SDK](sdk/) · [Payments demo](demo/)
 
 ### Reproduce a guest checkout incident
 
@@ -87,7 +102,14 @@ Except for `GET /health`, send `Authorization: Bearer <project-key>`. Keep keys 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/events` | Send a required `message` and optional `stackTrace`, `release` and `environment` |
+| POST | `/events` | Send a required `message` and optional `stackTrace`, `release`, `environment`, `service` and `dependencies` |
+| POST | `/heartbeat` | Report a service heartbeat with optional environment and release |
+| GET | `/monitor`, `/stream` | Read rates, heartbeats and alerts, or subscribe to authenticated server-sent events |
+| GET | `/access` | Read the caller's role and project. Owners also see issued keys and the access log |
+| POST | `/access/keys`, `/access/keys/:keyId/revoke` | Owner issues or revokes a scoped key |
+| POST | `/access/repository` | Owner links a public GitHub repository once |
+| GET | `/access/export` | Owner downloads a consistent history snapshot |
+| POST | `/incidents/:id/ask` | Send `question` with optional `history` and `useModel` (default false) |
 | GET | `/incidents` | Filter by `status`, page with `limit` and `offset` |
 | GET | `/incidents/:id` | Inspect stack frames, suspect changes and similar incidents |
 | POST | `/incidents/:id/analyze` | Request a fresh commit analysis |
@@ -122,7 +144,9 @@ flowchart LR
 
 ## Security model
 
-Each project authenticates with a bearer key. The database stores its SHA-256 hash, and the API scopes incident access to the authenticated project. The SDK and backend redact recognized credential patterns from event data. Prompts place incident text and repository content inside escaped `<untrusted>` blocks. The backend validates model output before storing it.
+The original project key grants owner access. Under **Monitor → Project access**, issue a separate named bearer key for each person or service. **Viewer** grants read access, **responder** adds investigation, Copilot and resolution actions, and **ingestion** only accepts events and heartbeats. The owner controls access, history exports, repository binding and GitHub issue creation. The dashboard issues 30-day keys. The API accepts 1–365 days. Copy each new key once and revoke it when no longer needed.
+
+Each request authenticates with a bearer key. The database stores its SHA-256 hash, and the API scopes incident access to the authenticated project. The SDK and backend redact recognized credential patterns from event data. Ranking prompts place incident text and repository content inside escaped `<untrusted>` blocks. Chat sends redacted evidence as structured data. The backend validates model output before storing it.
 
 Exact origins in `CORS_ORIGINS` can call the API from browsers. The dashboard keeps project keys in the tab's `sessionStorage` and sends them to the API endpoint entered for that connection. Use HTTPS for hosted endpoints. Keep provider and GitHub credentials in the private backend environment. Per-IP limits protect authentication and traffic. Per-project limits protect the API and event ingestion. Daily ingestion quotas are shared through PostgreSQL.
 
@@ -138,6 +162,22 @@ Set `ANALYSIS_DAILY_LLM_LIMIT` for successful paid incident rankings and `PM_DAI
 
 ## Operations
 
+**Monitoring and replay.** The API records new incidents, spikes of 20 events for one incident in a UTC minute and heartbeats overdue by three minutes. The dashboard refreshes on streamed changes and polls every 15 seconds while visible. The stream is scoped to one API process. Monitor shows up to 25 recent alerts. Replay uses the last hour of recorded minute counts and resolution times. Older incidents without samples appear once at the last sighting. The live view shows lifetime counts. Dependency edges use the latest reported configuration.
+
+**External notifications.** Set both alert variables below to forward alerts for one project to a Slack or Discord webhook. The worker sends alert types and incident identifiers without error text. It retries up to five times within the first hour. Leave the variables unset for dashboard-only alerts. Heartbeat checks and delivery require worker polling and an awake API. The free API can sleep, so external paging may be delayed.
+
+### Back up and restore history
+
+Use **Monitor → Export history** as the owner. Store each export privately outside the repository. It contains incident details, retained events, suspect changes, postmortems and minute counts. It excludes project credentials, access grants, provider settings, alert history and repository bindings. The export is a manual snapshot. It does not schedule backups or extend the database lifetime.
+
+To recover, use a trusted export and point `DATABASE_URL` at a fresh PostgreSQL database with pgvector. The import runs in one transaction and refuses to overwrite the same project. Capture the newly issued owner key in a private terminal and reconnect any repository and services.
+
+```sh
+npm run build
+npm run migrate
+node --env-file-if-exists=.env dist/src/restore-history.js /private/incident-history.json
+```
+
 **Retention.** A PostgreSQL advisory lock serializes retention passes. With polling enabled, a pass is scheduled at most once per six hours. After a resolved incident exceeds `RETENTION_DAYS`, the pass keeps the newest event by creation time and ID. It preserves incident counts, embeddings, suspects, notes, fix SHAs and postmortems. Open and investigating incidents keep their retained samples. Daily usage rows older than 35 days expire. Setting `RETENTION_DAYS=0` disables the whole pass.
 
 **Request logs.** Read the API's stdout for one JSON line per finished request. Use the returned `X-Request-Id` to find the log entry. It includes the UTC timestamp, method, route pattern, status, elapsed milliseconds and the project ID after successful authentication. The route is `unmatched` when there is no match. Unhandled errors share the request ID and carry the error name. Set `LOG_LEVEL=silent` to suppress these logs.
@@ -149,7 +189,7 @@ Set `ANALYSIS_DAILY_LLM_LIMIT` for successful paid incident rankings and `PM_DAI
 - Ranking is restricted to the configured repository and commit window. Stack matches take priority. Manifest and configuration changes compete for the remaining slots. Changes outside those rules can still cause incidents that this shortlist misses.
 - The local embedder measures token overlap. Different wording for the same failure can reduce recall. The benchmark uses small synthetic fixture sets, so results have wide uncertainty and do not estimate accuracy on a production service.
 - Per-minute rate limits are held in process memory. Adding API replicas increases the combined per-minute allowance. The database-backed daily event quota remains per project.
-- Access is granted by project key. The service has no multi-tenant user accounts or per-user roles.
+- Named keys authenticate callers within a project. There is no single sign-on or password-based account system.
 
 ## Evaluation
 
@@ -238,7 +278,9 @@ Once the API reports healthy, connect to its HTTPS origin from the dashboard wit
 | `RETENTION_DAYS` | No | `90` | Age since resolution before event pruning. Zero disables the retention pass. |
 | `LOG_LEVEL` | No | `info` | JSON request and unhandled-error logs. Use `silent` to suppress them. |
 | `RATE_LIMIT_MAX_KEYS` | No | `10000` | Maximum tracked identities in each in-memory limiter, minimum 1. |
-| `GITHUB_TOKEN` | No | Unset | Fine-grained token with read access to repository contents. Enables the background analysis worker. |
+| `GITHUB_TOKEN` | No | Unset | Fine-grained read access for private repositories and authenticated GitHub queries. Public reads can run anonymously. |
+| `ALERT_PROJECT_ID` | No | Unset | Project UUID shown under Monitor for the owner. Restricts outbound alerts to that project. |
+| `ALERT_WEBHOOK_URL` | No | Unset | Private HTTPS Slack or Discord webhook. Set only on the server. |
 | `LLM_PROVIDER` | No | `anthropic` | Select `anthropic` or `groq` for model ranking and live evaluations. |
 | `GROQ_API_KEY` | No | Unset | Groq credential used when `LLM_PROVIDER=groq`. |
 | `LLM_API_KEY` | No | Unset | Anthropic key for optional model review of the deterministic shortlist. |

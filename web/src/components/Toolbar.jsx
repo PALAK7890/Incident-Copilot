@@ -68,33 +68,51 @@ function respond(input, rows, detail, now) {
       };
 }
 
-function Assistant({rows, detail, now, inspect}) {
+function Assistant({rows, detail, now, inspect, inspector}) {
   const [messages, setMessages] = useState([]);
   const [prompt, setPrompt] = useState('');
   const log = useRef(null);
   useEffect(() => {
     log.current.scrollTop = log.current.scrollHeight;
   }, [messages]);
-  function ask(input) {
+  const [busy,setBusy]=useState(false);
+  const [useModel,setUseModel]=useState(false);
+  async function ask(input) {
     if (!input.trim()) return;
-    setMessages((m) => [...m, {question: input, ...respond(input, rows, detail, now)}]);
+    if(busy)return;
     setPrompt('');
+    if(!detail || !inspector?.ask || /^(Summarize activity|What needs attention\?|Show resolved)$/.test(input)){
+      setMessages(m=>[...m,{question:input,...respond(input,rows,detail,now)}]);return;
+    }
+    setBusy(true);
+    try{
+      const history=messages.filter(m=>m.source).slice(-2).flatMap(m=>[m.question,m.text.slice(0,800)]);
+      const result=await inspector.ask(detail.id,input,history,useModel);
+      setMessages(m=>[...m,{question:input,text:result.answer,source:result.source,citations:result.citations}]);
+    }catch(error){setMessages(m=>[...m,{question:input,text:error.message}]);}
+    finally{setBusy(false);}
   }
   return (
     <>
-      <p>Local incident lookup · Uses saved model findings when available. No prompts leave this browser.</p>
+      {detail && inspector?.ask ? (inspector.demo?<p>Simulation · Answers use the six demo scenarios.</p>:
+        <><p>Questions go to your project API. Evidence mode uses recorded facts.</p>
+        <label className="model-choice"><input type="checkbox" checked={useModel} onChange={e=>setUseModel(e.target.checked)}/> Send this question, recent chat and incident evidence to the configured AI provider</label></>):
+        <p>Local incident lookup · Uses saved model findings when available. No prompts leave this browser.</p>}
       {detail && <strong className="context">{detail.message}</strong>}
       <div className="conversation" ref={log} role="log">
-        {messages.map(({question, text, items}, i) => (
+        {messages.map(({question, text, items, source, citations}, i) => (
           <div key={i}>
             <p>{question}</p>
-            <p>{text}</p>
+            <p className="answer">{text}</p>
+            {source&&<details><summary>{source} · {citations.length} sources</summary>
+              {citations.map((c,k)=><p key={k}>{c}</p>)}</details>}
             {items?.map((r) => (
               <Result key={r.projectId + r.id} row={r} {...{inspect, now}} />
             ))}
           </div>
         ))}
       </div>
+      {busy&&<p role="status">Reviewing evidence…</p>}
       <div className="suggestions">
         {['Summarize activity', 'What needs attention?', detail ? 'Likely cause' : 'Show resolved'].map((q) => (
           <button key={q} onClick={() => ask(q)}>
@@ -110,11 +128,11 @@ function Assistant({rows, detail, now, inspect}) {
       >
         <input
           aria-label="Ask about incidents"
-          placeholder="Ask about incidents…"
+          maxLength={800} placeholder="Ask about incidents…"
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
         />
-        <button className="solid" disabled={!prompt.trim()} aria-label="Send question">
+        <button className="solid" disabled={busy||!prompt.trim()} aria-label="Send question">
           <Icon name="arrow" />
         </button>
       </form>
@@ -122,7 +140,7 @@ function Assistant({rows, detail, now, inspect}) {
   );
 }
 
-function Drawer({mode, close, inspect, rows, now, detail}) {
+function Drawer({mode, close, inspect, rows, now, detail, inspector}) {
   const dialog = useRef(null);
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -164,7 +182,7 @@ function Drawer({mode, close, inspect, rows, now, detail}) {
           </button>
         </div>
         {mode === 'assistant' ? (
-          <Assistant {...{rows, detail, now}} inspect={pick} />
+          <Assistant key={detail?.id} {...{rows, detail, now, inspector}} inspect={pick} />
         ) : (
           <>
             {mode === 'search' && (
@@ -191,7 +209,7 @@ function Drawer({mode, close, inspect, rows, now, detail}) {
   );
 }
 
-export function Toolbar({view, go, light, toggle, rows, now, inspect, detail, first, unavailable, configure}) {
+export function Toolbar({view, go, light, toggle, rows, now, inspect, detail, first, unavailable, configure, demo, switchMode, restart, inspector}) {
   const [mode, setMode] = useState(null);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -206,7 +224,7 @@ export function Toolbar({view, go, light, toggle, rows, now, inspect, detail, fi
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, []);
-  const links = {overview: 'Overview', list: 'Incidents', world: '3D World', analytics: 'Analytics'};
+  const links = {overview: 'Overview', list: 'Incidents', world: unavailable?'2D World':'3D World', map:'Replay',analytics:'Analytics',monitor:'Monitor'};
   const tool = (name, label, action) => (
     <button
       className="bare tool"
@@ -221,7 +239,7 @@ export function Toolbar({view, go, light, toggle, rows, now, inspect, detail, fi
     </button>
   );
   return (
-    <header className="mast">
+    <header className="mast workspace-mast">
       <button
         className="wordmark bare"
         onClick={() => {
@@ -237,7 +255,7 @@ export function Toolbar({view, go, light, toggle, rows, now, inspect, detail, fi
           <button
             key={id}
             className="bare"
-            disabled={id === 'world' && unavailable}
+
             aria-current={id === view ? 'page' : undefined}
             onClick={() => {
               setMenu(false);
@@ -247,6 +265,7 @@ export function Toolbar({view, go, light, toggle, rows, now, inspect, detail, fi
             {label}
           </button>
         ))}
+        {demo&&<><button className="bare" onClick={()=>{setMenu(false);restart();}}>Reset demo</button><button className="bare exit-trial" onClick={switchMode}>Exit demo</button></>}
       </div>
       <div className="utilities">
         {tool('search', 'Search incidents (Ctrl or ⌘ K)', () => setMode('search'))}

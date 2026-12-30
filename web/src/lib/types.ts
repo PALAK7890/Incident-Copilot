@@ -6,6 +6,12 @@ export interface Incident {
   status: Status;
   firstSeen: string;
   lastSeen: string;
+  service?:string|null;
+  dependencies?:string[];
+  environment?:string|null;
+  release?:string|null;
+  resolvedAt?:string|null;
+  samples?:{at:string;count:number}[];
   eventCount: number;
 }
 interface Evidence {

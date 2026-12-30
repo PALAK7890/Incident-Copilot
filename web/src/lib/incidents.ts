@@ -14,6 +14,9 @@ export function mergeIncidents(prev: Incident[], next: Incident[]) {
     if (!old) { added.push(item.id); return item; }
     previous.delete(item.id);
     if (old.message === item.message && old.status === item.status && old.eventCount === item.eventCount
+      && old.service === item.service && old.release === item.release && old.environment === item.environment
+      && old.resolvedAt === item.resolvedAt && JSON.stringify(old.dependencies) === JSON.stringify(item.dependencies)
+      && JSON.stringify(old.samples) === JSON.stringify(item.samples)
       && old.fingerprint === item.fingerprint && old.firstSeen === item.firstSeen && old.lastSeen === item.lastSeen) return old;
     changed.push(item.id);
     return item;

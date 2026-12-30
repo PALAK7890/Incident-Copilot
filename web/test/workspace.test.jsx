@@ -1,0 +1,82 @@
+import React from 'react';
+import { expect, test, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { createDemo } from '../src/lib/demo';
+import { graph, frames, replay } from '../src/lib/replay';
+import { App } from '../src/components/App';
+import { ServiceMap } from '../src/components/ServiceMap';
+import { addConnection, readConnections } from '../src/lib/connections';
+import { connection, incident } from './fixtures';
+
+vi.mock('../src/scene/createWorld', () => ({
+  createWorld: () => {
+    throw new Error('No WebGL');
+  },
+}));
+
+test('opening the demo with WebGL disabled leaves the connected project untouched', async () => {
+  addConnection(connection);
+  const saved = readConnections();
+  const makeClient = vi.fn();
+  history.replaceState(null, '', '#demo');
+  try {
+    render(<App makeClient={makeClient} />);
+    expect(await screen.findByRole('group', { name: 'Service dependencies' })).toBeTruthy();
+    expect(screen.getByText(/WebGL is unavailable/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '3D replay' })).toBeNull();
+    expect(makeClient).not.toHaveBeenCalled();
+    expect(readConnections()).toEqual(saved);
+  } finally {
+    history.replaceState(null, '', '/');
+  }
+});
+
+test('demo drafts, resolutions and chat stay in a single run', async () => {
+  const demo = createDemo();
+  const answer = await demo.ask('checkout', 'How do I fix this?');
+  expect(answer.citations).toEqual(['src/orders/guest.js']);
+  await demo.resolveIncident('checkout', { note: 'Fixed and verified' });
+  await demo.generateDraft('checkout');
+  const draft = await demo.getDraft('checkout');
+  expect(draft.content.actionItems[0].title).toBe('Fixed and verified');
+  expect((await demo.getIncident('checkout')).status).toBe('resolved');
+  const clean = createDemo();
+  expect((await clean.getIncident('checkout')).status).toBe('open');
+  expect(await clean.getDraft('checkout')).toBeUndefined();
+});
+
+test('replay counts only observed events, restoring resolutions at their recorded time', async () => {
+  const rows = await createDemo().fetchAllIncidents();
+  const timeline = frames(rows);
+  expect(timeline.length).toBeGreaterThan(18);
+  expect(replay(rows, timeline[0])).toMatchObject([{ service: 'database', eventCount: 53 }]);
+  const worker = rows.find((r) => r.service === 'worker');
+  const end = Date.parse(worker.resolvedAt);
+  expect(replay([worker], end - 1)[0].status).toBe('open');
+  expect(replay([worker], end)[0].status).toBe('resolved');
+  expect(replay(rows, timeline.at(-1)).reduce((sum, r) => sum + r.eventCount, 0)).toBe(630);
+  const old = incident();
+  expect(replay([old], Date.parse(old.lastSeen) - 1)).toEqual([]);
+  expect(replay([old], Date.parse(old.lastSeen))[0].eventCount).toBe(3);
+});
+
+test('map includes each downstream service once and isolates projects and environments', () => {
+  const row = incident('a', { service: 'api', environment: 'test', dependencies: ['cache', 'cache', 'api'] });
+  const { nodes, edges } = graph([row]);
+  expect(nodes.map((n) => n.label)).toEqual(['api', 'cache']);
+  expect(edges).toHaveLength(1);
+  const islands = [
+    { id: 'a', label: 'Shop', incidents: [row, incident('b', { service: 'billing', environment: 'prod' })] },
+    { id: 'b', label: 'Mail', incidents: [incident('c', { service: 'smtp', environment: 'prod' })] },
+  ];
+  const inspect = vi.fn();
+  render(<ServiceMap islands={islands} inspect={inspect} />);
+  expect(screen.queryByText('billing')).toBeNull();
+  expect(screen.queryByText('smtp')).toBeNull();
+  fireEvent.change(screen.getByLabelText('Replay environment'), { target: { value: 'prod' } });
+  fireEvent.click(screen.getByRole('button', { name: 'billing · 3 events' }));
+  expect(inspect).toHaveBeenCalledWith(expect.objectContaining({ id: 'b', projectId: 'a' }));
+  fireEvent.change(screen.getByLabelText('Replay project'), { target: { value: 'b' } });
+  expect(screen.queryByText('billing')).toBeNull();
+  expect(screen.getByRole('button', { name: 'smtp · 3 events' })).toBeTruthy();
+});

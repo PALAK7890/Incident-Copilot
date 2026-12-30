@@ -4,7 +4,10 @@ import { draftErrors, validDraft, validIssue, type DraftProse } from './postmort
 
 const messages = {
   ...draftErrors,
+  forbidden: 'Your credential does not allow this action.',
   unauthorized: 'The project key was rejected.',
+  repository_not_found: 'Could not verify that public GitHub repository.',
+  linked: 'This project already has a repository.',
   not_found: 'Incident not found.',
   conflict: 'Analysis is already running',
   rate_limited: 'Too many requests. Try again shortly.',
@@ -112,7 +115,11 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
           throw new ApiError(payload.error as keyof typeof draftErrors, undefined, version, validIssue(issue) ? issue : undefined);
         }
       }
-      const codes = {401: 'unauthorized', 404: 'not_found', 409: 'conflict'} as const;
+      if(path==='/access/repository'){
+        if(res.status===404)throw new ApiError('repository_not_found');
+        if(res.status===409)throw new ApiError('linked');
+      }
+      const codes = {401: 'unauthorized', 403:'forbidden', 404: 'not_found', 409: 'conflict'} as const;
       throw new ApiError(codes[res.status as keyof typeof codes] ?? (res.status >= 500 ? 'server' : 'bad_response'));
     }
     if (markdown) return res.blob();
@@ -130,6 +137,14 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
   const path = (id: string) => '/incidents/' + encodeURIComponent(id);
   return {
     listIncidents,
+    subscribe:(notify:()=>void)=>subscribe(endpoint,options.apiKey,transport,notify),
+    monitor:()=>request('/monitor'),
+    access:()=>request('/access'),
+    grant:(name:string,role:string,days:number)=>request('/access/keys','POST',{name,role,days}),
+    revoke:(id:string)=>request('/access/keys/'+encodeURIComponent(id)+'/revoke','POST'),
+    repository:(repository:string)=>request('/access/repository','POST',{repository}),
+    archive:()=>request('/access/export','GET',undefined,true),
+    ask:(id:string,question:string,history:string[],useModel:boolean)=>request(path(id)+'/ask','POST',{question,history,useModel}),
     async fetchAllIncidents(cap = 200) {
       const limit = Math.min(200, Math.max(0, Math.floor(cap)));
       const incidents: Incident[] = [];
@@ -164,4 +179,33 @@ export function createApiClient(options: {endpoint: string; apiKey: string; fetc
       return {incidentId: data.incidentId, analysisStatus: data.analysisStatus};
     },
   };
+}
+
+// The stream sends invalidations only, never keys or incident bodies. Polling
+// remains active for browsers or intermediaries without streaming support.
+export function subscribe(endpoint:string, key:string, transport:typeof fetch, notify:()=>void) {
+  const controller=new AbortController();
+  let timer:ReturnType<typeof setTimeout>;
+  async function listen(){
+    try{
+      const res=await transport(endpoint+'/stream',{headers:{Authorization:'Bearer '+key},
+        credentials:'omit',redirect:'error',signal:controller.signal,cache:'no-store'});
+      if(res.status===401||res.status===403||res.status===404)return;
+      if(!res.ok||!res.body)throw new Error();
+      const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let pending='';
+      while(!controller.signal.aborted){
+        const {done,value}=await reader.read();
+        if(done)break;
+        pending+=value;
+        if(pending.length>8192){await reader.cancel();break;}
+        const parts=pending.split('\n\n');
+        pending=parts.pop()!;
+        if(parts.some(s=>s==='data: refresh'))notify();
+      }
+    } catch { /* reconnect below */ }
+    if(!controller.signal.aborted)timer=setTimeout(listen,5000);
+  }
+  void listen();
+  return ()=>{controller.abort();clearTimeout(timer);};
 }

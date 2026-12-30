@@ -18,7 +18,7 @@ export function WorldDock({
   onFilter,
   onList,
   onSettings,
-  live,
+  live, demo, onMap,
 }) {
   const [menu, setMenu] = useState('');
   const popup = useRef(null);
@@ -76,6 +76,7 @@ export function WorldDock({
           <span>{islands.length === 1 ? islands[0].label : 'All projects'}</span>
           <Icon name="down" size={15} />
         </button>
+        {demo && <span className="trial-tag">Demo</span>}
         {live && (
           <span className="world-live" title="Updates every 15 seconds">
             <i />
@@ -176,6 +177,7 @@ export function WorldDock({
             <Icon name="cube" size={16} />
             3D
           </button>
+          <button onClick={onMap}>Replay</button>
           <button onClick={onList}>
             <Icon name="list" size={16} />
             List

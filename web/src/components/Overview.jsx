@@ -185,7 +185,7 @@ function exportReport(rows) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export function Overview({rows, islands, now, inspect, go, light, analytics, loading, errors, configure}) {
+export function Overview({rows, islands, now, inspect, go, light, analytics, loading, errors, configure, switchMode, demo}) {
   const first = !islands.length;
   const active = rows.filter((r) => r.status !== 'resolved');
   const urgent = active.filter((r) => priorityFilter(r) === 'urgent');
@@ -215,7 +215,7 @@ export function Overview({rows, islands, now, inspect, go, light, analytics, loa
                   ? 'Connection issue'
                   : loading
                     ? 'Syncing projects'
-                    : 'Live monitoring'}
+                    : demo ? 'Simulation' : 'Live monitoring'}
             </span>
             <h1>
               {first ? 'Incident Copilot' : 'Incident pulse'}
@@ -241,6 +241,7 @@ export function Overview({rows, islands, now, inspect, go, light, analytics, loa
                 {first ? 'Connect a project' : 'View incidents'}
                 <Icon name="arrow" />
               </button>
+              {!demo && (first || !rows.length) && <button className="bare" onClick={switchMode}>Try live demo <Icon name="cube" /></button>}
               {!first && (
                 <button className="bare" onClick={() => go('world')}>
                   <Icon name="cube" />

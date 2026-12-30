@@ -1,3 +1,7 @@
+import {createDemo} from '../lib/demo';
+import {Operations} from './Operations';
+import {ServiceMap} from './ServiceMap';
+import '../workspace.css';
 import {tokens,lightTokens} from '../styles/tokens';
 import {needsAttention} from '../lib/plain';
 import {Overview} from './Overview';
@@ -29,13 +33,29 @@ function ProjectSync({client, id, onRows, onError}) {
     };
     const poller = createPoller(refresh, {immediate: true,
       onError: (error, delay) => onError(id, pollErrorMessage(error, delay))});
-    return () => { live = false; poller.stop(); };
+    const unsubscribe = client.subscribe?.(poller.refresh);
+    return () => { live = false; poller.stop(); unsubscribe?.(); };
   }, [client, id, onRows, onError]);
   return null;
 }
 
-export function App({makeClient = createApiClient, createRenderer, initialView = 'world'}) {
-  const [connections, setConnections] = useState(readConnections);
+export function App(props) {
+  const [demo,setDemo] = useState(location.hash==='#demo');
+  useEffect(()=>{
+    function route(){setDemo(location.hash==='#demo');}
+    window.addEventListener('hashchange',route);
+    return ()=>window.removeEventListener('hashchange',route);
+  },[]);
+  function switchMode(){
+    history.replaceState(history.state,'',location.pathname+location.search+(demo?'':'#demo'));
+    setDemo(!demo);
+  }
+  return <Workspace key={String(demo)} {...props} demo={demo} switchMode={switchMode}/>;
+}
+
+function Workspace({makeClient=createApiClient,createRenderer,initialView='world',demo,switchMode}) {
+  const [trial,setTrial]=useState(()=>demo?createDemo():null);
+  const [connections,setConnections]=useState(()=>demo?[{id:'demo',label:'Storefront demo'}]:readConnections());
   const [projects, setProjects] = useState({});
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -43,11 +63,11 @@ export function App({makeClient = createApiClient, createRenderer, initialView =
     return () => clearInterval(clock);
   }, []);
   const [settings, setSettings] = useState(false);
-  const [view, setView] = useState(initialView), [unavailable, setUnavailable] = useState(false);
+  const [view, setView] = useState(demo?'world':initialView), [unavailable, setUnavailable] = useState(false);
   const [active, setActive] = useState(() => new Set(priorities));
   const [selected, setSelected] = useState(null), [detailState, setDetailState] = useState(null);
   const detailRequest = useRef(null);
-  const clients = useMemo(() => new Map(connections.map(c => [c.id, makeClient(c)])), [connections, makeClient]);
+  const clients = useMemo(() => new Map(connections.map(c => [c.id, trial??makeClient(c)])), [connections, makeClient,trial]);
   const islands = useMemo(() => connections.map(({id, label}) => ({id, label, incidents: projects[id]?.rows ?? []})), [connections, projects]);
   const empty = islands.filter(p => projects[p.id]?.loaded && !p.incidents.length);
   const loading = islands.filter(p => !projects[p.id]?.loaded && !projects[p.id]?.error);
@@ -132,7 +152,7 @@ export function App({makeClient = createApiClient, createRenderer, initialView =
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [settings, selected]);
-  const showForm = !connections.length || settings;
+  const showForm = !demo && (!connections.length || settings);
   const [compact, setCompact] = useState(() => window.innerWidth < 720);
   useEffect(() => {
     const resize = () => setCompact(window.innerWidth < 720);
@@ -173,7 +193,9 @@ export function App({makeClient = createApiClient, createRenderer, initialView =
   },[view,unavailable]);
   const home=view==='overview'||view==='analytics';
   function go(next){
+    if(next==='world' && unavailable)next='map';
     if(next!==view) {
+      if(next==='map'||next==='monitor')choose(null);
       setView(next);
       if(home||next==='overview'||next==='analytics') choose(null);
       if(window.scrollY) window.scrollTo({top:0,behavior:'instant'});
@@ -184,18 +206,22 @@ export function App({makeClient = createApiClient, createRenderer, initialView =
     setActive(new Set(priorities));
     choose({id:row.id,projectId:row.projectId});
   }
-  function configure(){go('list');setSelected(null);setSettings(true);}
+  function configure(){if(demo){switchMode();return;} go('list');setSelected(null);setSettings(true);}
+  function restart(){choose(null);setTrial(createDemo());setView('world');setActive(new Set(priorities));}
+  const inspector=selected&&clients.get(selected.projectId);
   return <>
-    <Toolbar {...{view,go,light,rows,now,inspect,detail,first,unavailable,configure,toggle}}/>
+    <Toolbar {...{view,go,light,rows,now,inspect,detail,first,unavailable,configure,toggle,demo,switchMode,restart,inspector}}/>
       {connections.map(c => <ProjectSync key={c.id} id={c.id} client={clients.get(c.id)} onRows={onRows} onError={onError}/>)}
-    {home?<Overview {...{rows,islands,now,inspect,go,light,configure}} analytics={view==='analytics'}
+    {view==='map'?<ServiceMap {...{islands,inspect,go,demo,unavailable,switchMode,light}}/>:
+     view==='monitor'?<Operations {...{connections,clients,go,rows,inspect,demo,switchMode}}/>:
+     home?<Overview {...{rows,islands,now,inspect,go,light,configure,switchMode,demo}} analytics={view==='analytics'}
       loading={loading.length>0} errors={islands.some(p=>projects[p.id]?.error)}/>:
     <div className={'dashboard'+(immersive?' city-view'+(expanded?' expanded-world':''):(collapsed&&!compact?' collapsed':''))}>
     {!immersive&&!compact&&<button className="rail-switch" aria-label={collapsed?'Show sidebar':'Hide sidebar'}
       aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}>{collapsed?'›':'‹'}</button>}
     {!immersive&&<Sidebar attention={attention} islands={islands} active={active} onFilter={setActive} selected={selected} onSelect={choose}
-      compact={compact} view={view} onView={setView} unavailable={unavailable} settings={showForm}
-      onSettings={() => setSettings(s => !s)}/>}
+      compact={compact} view={view} onView={go} unavailable={unavailable} settings={showForm}
+      onSettings={() => demo ? switchMode() : setSettings(s => !s)}/>}
     <main className={first ? 'first-run' : undefined}><header className="page-head">
       <h1>{first ? 'Get started' : view === 'list' ? 'Incident list' : 'Incident world'}{immersive&&<span className="world-dot">.</span>}</h1>
       {!first && <Stats projects={connections.length} incidents={visible}/>}</header>
@@ -204,16 +230,16 @@ export function App({makeClient = createApiClient, createRenderer, initialView =
         <section className="map-panel" aria-label="Incident workspace">
           {!immersive&&<div className="map-head"><h2>{first ? 'Set up the dashboard' : view === 'world' ? 'Project islands' : 'All projects'}</h2>
             {!first && <span className="poll-label">Updates every 15s</span>}</div>}
-          {!first && unavailable && <Notice title="World view unavailable" message="WebGL is unavailable. Use the incident list to explore your projects."/>}
+          {!first && unavailable && <Notice title="2D map available" message="WebGL is unavailable. Explore services in the 2D map." action={<button onClick={()=>go('map')}>Open map</button>}/>}
           {islands.filter(p => projects[p.id]?.error).map(p => <Notice key={p.id + projects[p.id].failedAt} kind="connection" role="alert"
             title={p.label} message={projects[p.id].error}/>)}
           <div className={'stage ' + view}>
             <React.Suspense fallback={view==='world'?<div className="empty-world">Loading 3D world…</div>:null}>
             <WorldView light={light} camera={camera} labels={labels&&!expanded} hidden={first || view !== 'world' || empty.length === islands.length} model={model} active={active} onSelect={choose} createRenderer={createRenderer}
-              onUnavailable={() => { setUnavailable(true); setView('list'); }}/></React.Suspense>
+              onUnavailable={() => { setUnavailable(true); setView(v=>v==='world'&&(demo||location.hash==='#world')?'map':'list'); }}/></React.Suspense>
             {immersive&&<WorldDock {...{islands,active,visible,camera,selected,expanded,setExpanded,labels,setLabels}}
-              onSelect={choose} onFilter={setActive} onList={()=>go('list')} onSettings={()=>setSettings(s=>!s)}
-              live={!loading.length && !islands.some(p=>projects[p.id]?.error)}/>}
+              onSelect={choose} onFilter={setActive} onList={()=>go('list')} onSettings={()=>demo?switchMode():setSettings(s=>!s)}
+              demo={demo} onMap={()=>go('map')} live={!demo && !loading.length && !islands.some(p=>projects[p.id]?.error)}/>}
             {first ? <div className="start-guide"><GettingStarted first/></div> : view === 'list' ?
               <IncidentList attention={attention} projects={projects} islands={islands} selected={selected} active={active} onSelect={choose} compact={compact}/> :
               <>

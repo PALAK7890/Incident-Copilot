@@ -48,6 +48,9 @@ function newIsland(label: string) {
     capacity: -1,
     sprite,
     label,
+    links: new T.Group(),
+    linkKey: '',
+    traffic: [] as {curve:T.QuadraticBezierCurve3; point:T.Mesh}[],
     towers: new Map<string, ReturnType<typeof newTower>>(),
   };
 }
@@ -215,6 +218,33 @@ export function createWorld(container: HTMLElement, options: Options) {
     } else controls.focus(center.set(0, 0, 0));
   }
 
+  function connectServices(island:ReturnType<typeof newIsland>) {
+    const towers=[...island.towers.values()].filter(t=>t.incident?.service && t.group.visible);
+    const key=JSON.stringify(towers.map(t=>[t.incident?.id,t.incident?.dependencies,t.group.position.x,t.group.position.z,t.glow.position.y]));
+    if(key===island.linkKey)return;
+    island.linkKey=key;
+    release(island.links);
+    island.links=new T.Group();
+    island.traffic=[];
+    island.group.add(island.links);
+    for(const from of towers){
+      for(const dependency of from.incident?.dependencies??[]){
+        const to=towers.find(t=>t!==from && t.incident?.service===dependency && t.incident.environment===from.incident?.environment);
+        if(!to || island.traffic.length>=120)continue;
+        const a=from.group.position.clone().setY(from.glow.position.y);
+        const b=to.group.position.clone().setY(to.glow.position.y);
+        const midpoint=a.clone().lerp(b,.5).setY(Math.max(a.y,b.y)+1.5+a.distanceTo(b)*.28);
+        const curve=new T.QuadraticBezierCurve3(a,midpoint,b);
+        const line=new T.Line(new T.BufferGeometry().setFromPoints(curve.getPoints(36)),
+          new T.LineBasicMaterial({color:tokens.rose,transparent:true,opacity:.72}));
+        const point=new T.Mesh(new T.SphereGeometry(.078,8,6),new T.MeshBasicMaterial({color:tokens.ink}));
+        point.position.copy(curve.getPoint(.65));
+        island.links.add(line,point);
+        island.traffic.push({curve,point});
+      }
+    }
+  }
+
   function setFilter(values: Iterable<PriorityFilter>) {
     dirty = true;
     filter = new Set(values);
@@ -224,6 +254,7 @@ export function createWorld(container: HTMLElement, options: Options) {
         tower.group.visible = filter.has(tower.level);
         if (tower.group.visible && tower.cap) targets.push(tower.body, tower.cap);
       }
+    for(const island of islands.values())connectServices(island);
     canvas.style.cursor = '';
     options.onHover?.(null);
     refreshSelection();
@@ -413,6 +444,8 @@ export function createWorld(container: HTMLElement, options: Options) {
         }
       if (satellites) satellites.rotation.y += dt * 0.45;
     }
+    if(!options.reducedMotion)for(const island of islands.values())
+      for(const {curve,point} of island.traffic)curve.getPoint((time%2800)/2800,point.position);
     renderer.render(scene, camera);
     options.onFrame?.();
     frame = requestAnimationFrame(render);
