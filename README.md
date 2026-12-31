@@ -19,7 +19,7 @@ Track Node.js errors from the first stack trace to a verified fix. Incident Copi
 
 Choose **Connect a project** in the dashboard, enter a label and use `https://incident-copilot-api-ekcz.onrender.com` as the API endpoint. Enter your private project key only in the project key field. The dashboard remembers the connection in this tab. Opening the API root or a protected link directly in a browser returns `401` without authorization.
 
-The free Render API can take a minute to wake up. Check **API health** before retrying. PostgreSQL is private and has no public connection link. The current free database expires **January 27, 2027**. Export important data before then.
+The free Render API can take a minute to wake up. Check **API health** before retrying. The API uses Neon PostgreSQL 17 in Singapore. Only the server needs database credentials. See [recovery and hosting](#render-deployment) for retention limits.
 
 ![Fourteen synthetic incidents in the storefront demo, with error counts above the busiest towers](web/screenshots/world-1440.png)
 
@@ -263,9 +263,9 @@ On Render, set `LLM_PROVIDER=groq` and save `GROQ_API_KEY` as a server secret. R
 
 ### Render deployment
 
-The [startup script](scripts/start-render.sh) runs migrations before starting the [Docker image](Dockerfile) server and workers. Render checks `/health`. The optional [Blueprint](render.yaml) provisions a free Docker API and a private PostgreSQL 17 database in Singapore. The database expires after 30 days and has no automated backups. Use a durable database with backups before storing production incident data. Review the frontend origin in the Blueprint before deploying a fork. Deploys are manual.
+The [Blueprint](render.yaml) provisions a free Docker API in Singapore. Supply a direct PostgreSQL connection string with TLS as `DATABASE_URL` in Render. The retention worker holds a session advisory lock across transactions, so use the Neon endpoint without `-pooler`. Review the frontend origin before deploying a fork. The [startup script](scripts/start-render.sh) checks pgvector and applies migrations before starting the [Docker image](Dockerfile) server and workers. Deploys are manual. Render checks `/health`.
 
-For Neon, use an SSL-enabled PostgreSQL connection string in `DATABASE_URL`. The startup migration checks pgvector. Keep the old database available until you verify the imported data and permissions. The [Neon Free plan](https://neon.com/docs/introduction/plans#instant-restore) automatically retains up to six hours of recovery history, limited to 1 GB of changes. Keep separate exports for longer retention. A history import recreates access credentials and excludes OAuth bindings. Use a full PostgreSQL migration to preserve them.
+The [Neon Free plan](https://neon.com/docs/introduction/plans#instant-restore) automatically retains up to six hours of recovery history, limited to 1 GB of changes. Scheduled snapshots require a paid plan. For longer retention, keep separate exports. A history import recreates access credentials and excludes OAuth bindings. Use a full PostgreSQL migration to preserve them. Keep the old database until you verify the imported data and permissions.
 
 For a new deployment, run the following after building. Keep the key file private, outside the repository, and enter only the printed hash as `INITIAL_PROJECT_KEY_HASH` in Render. The migration creates the initial project only on a new database. Additional projects use the normal `project:create` command.
 
