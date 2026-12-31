@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { createKey, hashKey } from './keys.js';
 import { inTransaction } from './db.js';
+import { GitHubError } from './github/error.js';
 import { createRateLimiter } from './ratelimit/bucket.js';
 import { rateLimited } from './ratelimit/http.js';
 import { redactSecrets } from './redact.js';
@@ -192,10 +193,16 @@ export function accessRoutes(api: Router, db: Pool) {
     }
     try {
       const r = await fetch('https://api.github.com/repos/' + repo.data, {
+        headers: { 'User-Agent': 'incident-copilot', Accept: 'application/vnd.github+json' },
         redirect: 'error',
         signal: AbortSignal.timeout(6000),
       });
-      if (!r.ok || ((await r.json()) as { private: boolean }).private !== false) {
+      if (!r.ok) {
+        const code = GitHubError.fromResponse(r).code;
+        res.sendStatus(code === 'rate_limited' ? 429 : code === 'not_found' ? 404 : 502);
+        return;
+      }
+      if (((await r.json()) as { private: boolean }).private !== false) {
         res.sendStatus(404);
         return;
       }

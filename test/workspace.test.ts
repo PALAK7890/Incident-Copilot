@@ -172,11 +172,13 @@ test(
         assert.equal(input, 'https://api.github.com/repos/example/storefront');
         assert.equal(options.redirect, 'error');
         assert.equal(new Headers(options.headers).has('Authorization'), false);
-        return Response.json({ private: checks++ === 0 });
+        if (++checks === 1) return new Response(null, { status: 403, headers: { 'x-ratelimit-remaining': '0' } });
+        return Response.json({ private: checks === 2 });
       });
       const bind = (key: string) =>
         f.request('/access/repository', key, 'POST', { repository: 'example/storefront' });
       assert.equal((await bind(viewer.apiKey)).status, 403);
+      assert.equal((await bind(owner)).status, 429);
       assert.equal((await bind(owner)).status, 404);
       assert.equal((await bind(owner)).status, 200);
       assert.equal((await bind(owner)).status, 409);
@@ -186,7 +188,7 @@ test(
       );
       process.env.GITHUB_TOKEN = 'configured';
       assert.equal((await bind(owner)).status, 403);
-      assert.equal(checks, 3);
+      assert.equal(checks, 4);
     } finally {
       tokens.forEach((k, i) => {
         if (old[i] !== undefined) process.env[k] = old[i];

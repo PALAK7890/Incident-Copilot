@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { createDemo } from '../src/lib/demo';
 import { graph, frames, replay } from '../src/lib/replay';
 import { App } from '../src/components/App';
+import { Toolbar } from '../src/components/Toolbar';
 import { ServiceMap } from '../src/components/ServiceMap';
 import { addConnection, readConnections } from '../src/lib/connections';
 import { connection, incident } from './fixtures';
@@ -29,6 +30,20 @@ test('opening the demo with WebGL disabled leaves the connected project untouche
   } finally {
     history.replaceState(null, '', '/');
   }
+});
+
+test('the incident drawer uses the selected project and only sends evidence to the model after opt-in', async () => {
+  HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function () { this.open = false; };
+  const ask = vi.fn().mockResolvedValue({ answer: 'Check the guest path', source: 'Model review', citations: ['checkout.js'] });
+  render(<Toolbar rows={[]} detail={incident('checkout')} inspector={{ ask }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask Copilot' }));
+  const optIn = screen.getByRole('checkbox', { name: /Send this question/ });
+  expect(optIn.checked).toBe(false);
+  fireEvent.click(optIn);
+  fireEvent.click(screen.getByRole('button', { name: 'Likely cause' }));
+  expect(ask).toHaveBeenCalledWith('checkout', 'Likely cause', [], true);
+  expect(await screen.findByText(/Model review · 1 source/)).toBeTruthy();
 });
 
 test('demo drafts, resolutions and chat stay in a single run', async () => {

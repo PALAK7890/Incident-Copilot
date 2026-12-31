@@ -104,7 +104,7 @@ function Assistant({rows, detail, now, inspect, inspector}) {
           <div key={i}>
             <p>{question}</p>
             <p className="answer">{text}</p>
-            {source&&<details><summary>{source} · {citations.length} sources</summary>
+            {source&&<details><summary>{source} · {citations.length} {citations.length===1?'source':'sources'}</summary>
               {citations.map((c,k)=><p key={k}>{c}</p>)}</details>}
             {items?.map((r) => (
               <Result key={r.projectId + r.id} row={r} {...{inspect, now}} />
@@ -301,7 +301,7 @@ export function Toolbar({view, go, light, toggle, rows, now, inspect, detail, fi
           <Icon name={menu ? 'close' : 'menu'} />
         </button>
       </div>
-      {mode && <Drawer key={mode} {...{mode, rows, now, inspect, detail}} close={() => setMode(null)} />}
+      {mode && <Drawer key={mode} {...{mode, rows, now, inspect, detail, inspector}} close={() => setMode(null)} />}
     </header>
   );
 }
