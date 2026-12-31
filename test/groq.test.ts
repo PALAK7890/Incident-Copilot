@@ -81,7 +81,7 @@ test('provider selection rejects unknown names and does not reuse another provid
   assert.deepEqual(validateProductionConfig({ ...env, LLM_PROVIDER: 'other' }).errors, ['LLM_PROVIDER']);
   assert.deepEqual(validateProductionConfig({ ...env, GROQ_API_KEY: 'sk-ant-placeholder' }).errors, ['GROQ_API_KEY']);
   assert.throws(() => analysisConfig({ LLM_PROVIDER: 'other' }), /LLM_PROVIDER/);
-  assert.equal(analysisConfig(env).llm.model, 'llama-3.3-70b-versatile');
+  assert.equal(analysisConfig(env).llm.model, 'openai/gpt-oss-120b');
   assert.equal(analysisConfig({ ...env, LLM_MODEL: 'chosen' }).llm.model, 'chosen');
   assert.throws(() => createLlmClient({ ...options, apiKey: 'sk-ant-placeholder' }), /LLM_PROVIDER/);
   assert.throws(() => createLlmClient({ ...options, provider: 'anthropic', apiKey: 'gsk_placeholder' }), /LLM_PROVIDER/);

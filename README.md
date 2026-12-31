@@ -314,7 +314,7 @@ Once the API reports healthy, connect to its HTTPS origin from the dashboard wit
 | `ANALYSIS_LOOKBACK_DAYS` | No | `7` | Commit search window before the first occurrence. |
 | `ANALYSIS_MAX_COMMITS` | No | `30` | Maximum candidate commits to fetch, up to 100. |
 | `ANALYSIS_TOP_N` | No | `5` | Maximum deterministic suspects to store. |
-| `LLM_MODEL` | No | Provider default | Anthropic uses `claude-sonnet-5-5`. Groq uses `llama-3.3-70b-versatile`. Override with a model available to your account. |
+| `LLM_MODEL` | No | Provider default | Anthropic uses `claude-sonnet-5-5`. Groq uses `openai/gpt-oss-120b`. Override with a model available to your account. |
 | `LLM_TIMEOUT_MS` | No | `30000` | Deadline for each model request in milliseconds. |
 | `LLM_MAX_TOKENS` | No | `1500` | Maximum output tokens per response. |
 | `LLM_MAX_SUSPECTS` | No | `5` | Maximum candidates in a model review. |

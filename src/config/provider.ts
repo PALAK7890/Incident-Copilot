@@ -1,6 +1,6 @@
 export const providers = {
   anthropic: { keyEnv: 'LLM_API_KEY', defaultModel: 'claude-sonnet-5-5' },
-  groq: { keyEnv: 'GROQ_API_KEY', defaultModel: 'llama-3.3-70b-versatile' },
+  groq: { keyEnv: 'GROQ_API_KEY', defaultModel: 'openai/gpt-oss-120b' },
 } as const;
 
 export type LlmProvider = keyof typeof providers;
