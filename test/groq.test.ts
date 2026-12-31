@@ -19,6 +19,7 @@ test('Groq sends chat roles, bearer auth and JSON mode and reads token usage', a
   const client = createLlmClient({ ...options, fetch: async (url, req) => {
     assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions');
     const headers = new Headers(req?.headers);
+    assert.equal(headers.get('user-agent'), 'Incident-Copilot/0.1');
     assert.equal(headers.get('authorization'), 'Bearer ' + options.apiKey);
     assert.equal(headers.get('x-api-key'), null);
     assert.equal(headers.get('anthropic-version'), null);
@@ -33,6 +34,29 @@ test('Groq sends chat roles, bearer auth and JSON mode and reads token usage', a
   const reply = await client.complete(prompt, usage => usages.push(usage));
   assert.deepEqual(usages, [{ inputTokens: 13, outputTokens: 5 }]);
   assert.equal(reply, 'returned [REDACTED]');
+});
+
+test('production diagnostics distinguish network and HTTP failures without logging sensitive text', async t => {
+  const previous = { NODE_ENV: process.env.NODE_ENV, LOG_LEVEL: process.env.LOG_LEVEL };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  process.env.NODE_ENV = 'production';
+  process.env.LOG_LEVEL = 'info';
+  const warn = t.mock.method(console, 'warn', () => {});
+  const denied = createLlmClient({ ...options, fetch: async () => Response.json({ error: options.apiKey }, { status: 403 }) });
+  const offline = createLlmClient({ ...options, fetch: async () => { throw new TypeError(options.apiKey); } });
+  await assert.rejects(denied.complete(prompt));
+  await assert.rejects(offline.complete(prompt));
+  process.env.LOG_LEVEL = 'silent';
+  await assert.rejects(denied.complete(prompt));
+  assert.deepEqual(warn.mock.calls.map(c => JSON.parse(c.arguments[0])), [
+    { level:'warn', msg:'model_request_failed', provider:'groq', status:403, json:true, code:'http_error' },
+    { level:'warn', msg:'model_request_failed', provider:'groq', status:null, json:false, code:'transport' },
+  ]);
 });
 
 test('Groq errors and empty replies use safe error codes', async () => {

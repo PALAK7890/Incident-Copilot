@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { logLevel } from '../config/operations.js';
 import { keyMatchesProvider, type LlmProvider } from '../config/provider.js';
 import { LlmError } from './error.js';
 
@@ -47,13 +48,16 @@ export function createLlmClient(options: {
 
   const endpoint = groq ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://api.anthropic.com/v1/messages';
   const headers: Record<string, string> = { 'content-type': 'application/json' };
-  if (groq) headers.authorization = 'Bearer ' + options.apiKey;
-  else {
+  if (groq) {
+    headers.authorization = 'Bearer ' + options.apiKey;
+    headers['user-agent'] = 'Incident-Copilot/0.1';
+  } else {
     headers['x-api-key'] = options.apiKey;
     headers['anthropic-version'] = '2023-06-01';
   }
   return {
     async complete({ system, user }, onUsage) {
+      let response: Response | undefined;
       try {
         const body = groq ? {
           model: options.model, max_completion_tokens: options.maxTokens, response_format: { type: 'json_object' },
@@ -61,7 +65,7 @@ export function createLlmClient(options: {
         } : {
           model: options.model, max_tokens: options.maxTokens, system, messages: [{ role: 'user', content: user }],
         };
-        const response = await (options.fetch ?? fetch)(endpoint, {
+        response = await (options.fetch ?? fetch)(endpoint, {
           method: 'POST', headers, body: JSON.stringify(body),
           redirect: 'error', signal: AbortSignal.timeout(options.timeoutMs),
         });
@@ -70,6 +74,13 @@ export function createLlmClient(options: {
         if (!text.trim()) throw new LlmError('empty_response');
         return options.apiKey ? text.replaceAll(options.apiKey, '[REDACTED]') : text;
       } catch (error) {
+        // HTTP status and format distinguish edge blocks from provider errors.
+        // Never log request data, exception messages or provider response bodies.
+        if (process.env.NODE_ENV === 'production' && logLevel() !== 'silent') {
+          console.warn(JSON.stringify({ level: 'warn', msg: 'model_request_failed', provider,
+            status: response?.status ?? null, json: response?.headers.get('content-type')?.includes('json') ?? false,
+            code: error instanceof LlmError ? error.code : response ? 'invalid_response' : 'transport' }));
+        }
         if (error instanceof LlmError) throw new LlmError(error.code);
         if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
           throw new LlmError('timeout');
